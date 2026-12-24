@@ -1,0 +1,152 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --gold: #ffd782;
+  --starlight: #fff6e5;
+  --rose: #ff7aa8;
+  --ice: #8ec5ff;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #030510 0%, #0b1026 100%);
+  color: var(--starlight);
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@layer components {
+  .glass {
+    @apply border border-amber-200/25 bg-white/10 backdrop-blur-xl;
+    box-shadow:
+      0 0 0 1px rgba(255, 215, 130, 0.05) inset,
+      0 10px 40px -10px rgba(0, 0, 0, 0.6),
+      0 0 30px -8px rgba(255, 215, 130, 0.25);
+  }
+  .glass-strong {
+    @apply border border-amber-200/25 backdrop-blur-2xl;
+    background: linear-gradient(160deg, rgba(30, 28, 52, 0.78), rgba(12, 14, 34, 0.86));
+    box-shadow:
+      0 0 0 1px rgba(255, 215, 130, 0.06) inset,
+      0 30px 80px -20px rgba(0, 0, 0, 0.8),
+      0 0 60px -12px rgba(255, 215, 130, 0.28);
+  }
+  .orb-label {
+    @apply flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-200/30 bg-[#0b1026]/55 px-3 py-1 text-[11px] font-medium tracking-wide text-amber-50 backdrop-blur-md transition-all duration-300 sm:text-xs;
+    box-shadow: 0 0 18px -4px rgba(255, 215, 130, 0.45);
+    transform: translateY(-6px);
+    cursor: pointer;
+  }
+  .orb-label:hover {
+    @apply border-amber-200/60 bg-[#0b1026]/75;
+    box-shadow: 0 0 24px -2px rgba(255, 215, 130, 0.7);
+  }
+  .orb-label--read {
+    @apply border-amber-300/60;
+    background: linear-gradient(90deg, rgba(255, 215, 130, 0.22), rgba(255, 122, 168, 0.18));
+  }
+  .dock-btn {
+    @apply flex flex-col items-center justify-center gap-0.5 rounded-2xl px-3 py-2 text-[11px] font-medium text-amber-50/80 transition-all duration-300 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm;
+  }
+  .dock-btn:hover {
+    @apply bg-white/10 text-amber-50;
+  }
+  .dock-btn--active {
+    @apply bg-gradient-to-b from-amber-200/25 to-rose-300/10 text-amber-50;
+    box-shadow: 0 0 0 1px rgba(255, 215, 130, 0.4) inset, 0 0 22px -4px rgba(255, 215, 130, 0.6);
+  }
+}
+
+/* Golden shimmer for hero titles */
+.text-shimmer {
+  background: linear-gradient(
+    110deg,
+    #c99a4a 0%,
+    #ffd782 22%,
+    #fff6e5 38%,
+    #ffd782 52%,
+    #ffb0cb 70%,
+    #ffd782 86%,
+    #c99a4a 100%
+  );
+  background-size: 250% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 6s linear infinite;
+  filter: drop-shadow(0 0 18px rgba(255, 215, 130, 0.35));
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -250% center;
+  }
+}
+
+.glow-text {
+  text-shadow:
+    0 0 12px rgba(255, 215, 130, 0.55),
+    0 0 32px rgba(255, 215, 130, 0.25);
+}
+
+@keyframes heartbeat {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.12); }
+  24% { transform: scale(1); }
+  36% { transform: scale(1.08); }
+  48% { transform: scale(1); }
+}
+.animate-heartbeat {
+  animation: heartbeat 1.6s ease-in-out infinite;
+}
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.animate-floaty {
+  animation: floaty 4s ease-in-out infinite;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+.animate-pulse-ring {
+  animation: pulse-ring 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+/* Elegant thin scrollbar for the letter */
+.letter-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 215, 130, 0.35) transparent;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.letter-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.letter-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(var(--gold), var(--rose));
+  border-radius: 99px;
+}
+
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 14px);
+}
+.safe-top {
+  padding-top: max(env(safe-area-inset-top), 12px);
+}
