@@ -39,7 +39,7 @@ export const HEART_CENTER_PHOTOS: string[] = [
   "/images/phuong-pink-hydrangea-heart.jpg",
   "/images/phuong-christmas-bears.jpg",
   "/images/phuong-kimono-pink.jpg",
-  "/images/phuong-closeup-sweet.jpg",
+  "/images/phuong-closeup-upright.jpg",
   "/images/phuong-ao-dai.jpg",
 ];
 

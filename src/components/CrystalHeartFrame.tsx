@@ -8,20 +8,40 @@ import { HEART_CENTER_PHOTOS, HEART_ORBIT_PHOTOS } from '../data/content';
 const HEART_SCALE = 0.128; // ~25% larger than V6 (~60% of the glowing particle heart's interior)
 const HEART_ASPECT = 32 / 28.9; // Natural width/height aspect ratio of parametric heart curve (~1.107)
 
-// Tailored vertical framing bias per solo photo so Phương's head clears the top cleft while keeping flowers/scenery full
-const CENTER_VERTICAL_BIASES: number[] = [
-  0.92, // 1/5 phuong-pink-hydrangea-heart.jpg (900x900) - full face + entire pink hydrangea bouquet
-  0.72, // 2/5 phuong-christmas-bears.jpg (883x885)
-  0.78, // 3/5 phuong-kimono-pink.jpg (880x900)
-  0.64, // 4/5 phuong-closeup-sweet.jpg (900x900 straightened)
-  0.5,  // 5/5 phuong-ao-dai.jpg (900x649 landscape, full height visible)
+interface HeartPhotoTuning {
+  /** Base vertical bias inside slack [0..1] */
+  verticalBias: number;
+  /** Slight zoom-out factor (>1 pulls image slightly back to give extra breathing room) */
+  zoomOut?: number;
+  /** Extra upward UV shift (>0 moves photo downward inside heart so hair clears top V cleft) */
+  extraOffsetY?: number;
+}
+
+// Tailored framing per solo photo so Phương's head clears the top V cleft while keeping flowers/scenery full
+const CENTER_PHOTO_TUNING: HeartPhotoTuning[] = [
+  // 1/5 phuong-pink-hydrangea-heart.jpg (900x900) - shifted ~6% downward & zoomed out ~5% for clean headroom + full pink bouquet
+  { verticalBias: 0.92, zoomOut: 1.05, extraOffsetY: 0.06 },
+  // 2/5 phuong-christmas-bears.jpg (883x885)
+  { verticalBias: 0.72 },
+  // 3/5 phuong-kimono-pink.jpg (880x900)
+  { verticalBias: 0.78 },
+  // 4/5 phuong-closeup-upright.jpg (900x900 straightened)
+  { verticalBias: 0.64 },
+  // 5/5 phuong-ao-dai.jpg (900x649 landscape, full height visible)
+  { verticalBias: 0.5 },
 ];
 
 /**
  * Loads a portrait photo texture with gentle `object-cover` framing against `targetAspect`.
  * Always produces a fresh Texture UUID so `<meshBasicMaterial key={tex.uuid}>` compiles `USE_MAP` reliably.
  */
-function usePortraitTexture(url: string, targetAspect = 1.0, verticalBias = 0.68) {
+function usePortraitTexture(
+  url: string,
+  targetAspect = 1.0,
+  verticalBias = 0.68,
+  zoomOut = 1.0,
+  extraOffsetY = 0,
+) {
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
 
   useEffect(() => {
@@ -45,20 +65,23 @@ function usePortraitTexture(url: string, targetAspect = 1.0, verticalBias = 0.68
         const img = tex.image as HTMLImageElement | undefined;
         if (img && img.width && img.height) {
           const imgAspect = img.width / img.height;
+          let rx = 1;
+          let ry = 1;
           if (imgAspect > targetAspect) {
-            // Landscape photo relative to target frame: keep full height, gently crop left/right equally
-            const rx = targetAspect / imgAspect;
-            tex.repeat.set(rx, 1);
-            tex.offset.set((1 - rx) * 0.5, 0);
+            rx = targetAspect / imgAspect;
+            ry = 1;
           } else if (imgAspect < targetAspect) {
-            // Square or portrait photo relative to target frame: keep full width, gentle vertical positioning
-            const ry = imgAspect / targetAspect;
-            tex.repeat.set(1, ry);
-            tex.offset.set(0, (1 - ry) * verticalBias);
-          } else {
-            tex.repeat.set(1, 1);
-            tex.offset.set(0, 0);
+            rx = 1;
+            ry = imgAspect / targetAspect;
           }
+          // Apply subtle zoomOut (>1 shows slightly more breathing room around subject)
+          rx *= zoomOut;
+          ry *= zoomOut;
+
+          const ox = (1 - rx) * 0.5;
+          const oy = Math.max(0, 1 - ry) * verticalBias + extraOffsetY;
+          tex.repeat.set(rx, ry);
+          tex.offset.set(ox, oy);
         }
         tex.needsUpdate = true;
         setTexture(tex);
@@ -74,7 +97,7 @@ function usePortraitTexture(url: string, targetAspect = 1.0, verticalBias = 0.68
         return null;
       });
     };
-  }, [url, targetAspect, verticalBias]);
+  }, [url, targetAspect, verticalBias, zoomOut, extraOffsetY]);
 
   return texture;
 }
@@ -220,8 +243,14 @@ export default function CrystalHeartFrame({ visible, showHint, paused = false }:
 
   const safeIdx = photoIdx % HEART_CENTER_PHOTOS.length;
   const currentUrl = HEART_CENTER_PHOTOS[safeIdx];
-  const currentBias = CENTER_VERTICAL_BIASES[safeIdx] ?? 0.72;
-  const centerTex = usePortraitTexture(currentUrl, HEART_ASPECT, currentBias);
+  const tuning = CENTER_PHOTO_TUNING[safeIdx] ?? { verticalBias: 0.72 };
+  const centerTex = usePortraitTexture(
+    currentUrl,
+    HEART_ASPECT,
+    tuning.verticalBias,
+    tuning.zoomOut ?? 1.0,
+    tuning.extraOffsetY ?? 0,
+  );
 
   const { photoGeo, roseRimGeo, goldRimGeo } = useMemo(() => buildHeartFrameGeometries(), []);
 
