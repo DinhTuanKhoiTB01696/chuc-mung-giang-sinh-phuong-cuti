@@ -22,7 +22,8 @@ interface Props {
   isMobile: boolean;
   unlockedUpTo: number;
   completedIds: Set<number>;
-  modalOpen: boolean;
+  /** Pauses continuous 3D WebGL loop while text modals are open to save mobile GPU/CPU without unmounting Canvas */
+  paused: boolean;
   cleanView: boolean;
   burstKey: number;
   onChapterSelect: (chapterId: number) => void;
@@ -76,12 +77,12 @@ interface RigProps {
   stage: Stage;
   shape: TreeShape;
   isMobile: boolean;
-  modalOpen: boolean;
+  paused: boolean;
   focus: { pos: THREE.Vector3; n: number } | null;
   celebrationKey: number;
 }
 
-function CameraRig({ stage, shape, isMobile, modalOpen, focus, celebrationKey }: RigProps) {
+function CameraRig({ stage, shape, isMobile, paused, focus, celebrationKey }: RigProps) {
   const camera = useThree((s) => s.camera);
   const controls = useRef<OrbitControlsImpl>(null);
   const homeDist = isMobile ? 13.6 : 10.6;
@@ -159,9 +160,9 @@ function CameraRig({ stage, shape, isMobile, modalOpen, focus, celebrationKey }:
       maxDistance={ready ? 16.5 : 32}
       minPolarAngle={Math.PI * 0.22}
       maxPolarAngle={Math.PI * 0.515}
-      enableZoom={stage === 'atelier'}
-      enableRotate={stage === 'atelier'}
-      autoRotate={!modalOpen}
+      enableZoom={stage === 'atelier' && !paused}
+      enableRotate={stage === 'atelier' && !paused}
+      autoRotate={!paused}
       autoRotateSpeed={stage === 'intro' ? 0.35 : shape === 'heart' ? 0.45 : 0.42}
       rotateSpeed={0.6}
       zoomSpeed={0.68}
@@ -175,7 +176,7 @@ export default function Scene3D({
   isMobile,
   unlockedUpTo,
   completedIds,
-  modalOpen,
+  paused,
   cleanView,
   burstKey,
   onChapterSelect,
@@ -186,7 +187,7 @@ export default function Scene3D({
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
   const handlePolaroidSelect = (chapterId: number, pos: THREE.Vector3) => {
-    if (modalOpen) return;
+    if (paused) return;
     if (chapterId > unlockedUpTo) {
       onChapterSelect(chapterId);
       return;
@@ -200,6 +201,7 @@ export default function Scene3D({
 
   return (
     <Canvas
+      frameloop={paused ? 'demand' : 'always'}
       dpr={[1, 1.5]}
       gl={{ antialias: true, powerPreference: 'high-performance', alpha: false }}
       camera={{ position: [0, 2.2, isMobile ? 22 : 18.5], fov: isMobile ? 56 : 46, near: 0.1, far: 160 }}
@@ -219,14 +221,14 @@ export default function Scene3D({
           <Lightformer form="circle" intensity={1.5} position={[0, 1, 7]} scale={[4, 4, 1]} color="#fff5f8" />
         </Environment>
 
-        <Stars radius={55} depth={35} count={isMobile ? 1200 : 2400} factor={3} saturation={0.35} fade speed={0.45} />
-        <Sparkles count={isMobile ? 42 : 76} scale={[12, 9, 12]} size={2.4} speed={0.26} color="#f5d293" opacity={0.72} />
-        <Sparkles count={isMobile ? 32 : 56} scale={[14, 10, 14]} size={2.0} speed={0.22} color="#ff9ec2" opacity={0.62} />
+        <Stars radius={55} depth={35} count={isMobile ? 1200 : 2400} factor={3} saturation={0.35} fade speed={paused ? 0 : 0.45} />
+        <Sparkles count={isMobile ? 42 : 76} scale={[12, 9, 12]} size={2.4} speed={paused ? 0 : 0.26} color="#f5d293" opacity={0.72} />
+        <Sparkles count={isMobile ? 32 : 56} scale={[14, 10, 14]} size={2.0} speed={paused ? 0 : 0.22} color="#ff9ec2" opacity={0.62} />
 
-        <Snowfall3D count={isMobile ? 260 : 420} />
+        <Snowfall3D count={isMobile ? 260 : 420} paused={paused} />
 
-        <RealisticPinkTree isMobile={isMobile} revealed={stage === 'atelier'} shape={shape} />
-        <TreeStarCrown visible={isTree} />
+        <RealisticPinkTree isMobile={isMobile} revealed={stage === 'atelier'} shape={shape} paused={paused} />
+        <TreeStarCrown visible={isTree} paused={paused} />
         <ReflectorFloor isMobile={isMobile} />
 
         {stage === 'atelier' && (
@@ -236,14 +238,15 @@ export default function Scene3D({
               unlockedUpTo={unlockedUpTo}
               completedIds={completedIds}
               visible={isTree}
-              showLabels={!modalOpen && !cleanView}
-              paused={modalOpen}
+              showLabels={!paused && !cleanView}
+              paused={paused}
               onSelect={handlePolaroidSelect}
             />
 
             <CrystalHeartFrame
               visible={!isTree}
-              showHint={!modalOpen && !cleanView}
+              showHint={!paused && !cleanView}
+              paused={paused}
             />
           </>
         )}
@@ -255,7 +258,7 @@ export default function Scene3D({
         stage={stage}
         shape={shape}
         isMobile={isMobile}
-        modalOpen={modalOpen}
+        paused={paused}
         focus={focus}
         celebrationKey={burstKey}
       />

@@ -111,9 +111,10 @@ interface OrbitPolaroidProps {
   url: string;
   index: number;
   total: number;
+  paused: boolean;
 }
 
-function OrbitMiniPolaroid({ url, index, total }: OrbitPolaroidProps) {
+function OrbitMiniPolaroid({ url, index, total, paused }: OrbitPolaroidProps) {
   const groupRef = useRef<THREE.Group>(null);
   const camera = useThree((s) => s.camera);
   const photoTex = usePortraitTexture(url, 0.68);
@@ -127,6 +128,7 @@ function OrbitMiniPolaroid({ url, index, total }: OrbitPolaroidProps) {
   }, [index, total]);
 
   useFrame((state) => {
+    if (paused) return;
     const g = groupRef.current;
     if (!g) return;
     const t = state.clock.elapsedTime;
@@ -188,6 +190,7 @@ function OrbitMiniPolaroid({ url, index, total }: OrbitPolaroidProps) {
 interface Props {
   visible: boolean;
   showHint: boolean;
+  paused?: boolean;
 }
 
 /**
@@ -197,7 +200,7 @@ interface Props {
  * - Guaranteed real photo texture rendering via `key={centerTex.uuid}` + `needsUpdate` + clean Z separation
  * - Surrounded by 5 mini Polaroids of Phương orbiting peacefully
  */
-export default function CrystalHeartFrame({ visible, showHint }: Props) {
+export default function CrystalHeartFrame({ visible, showHint, paused = false }: Props) {
   const rootRef = useRef<THREE.Group>(null);
   const coreRef = useRef<THREE.Group>(null);
   const visRef = useRef(visible ? 1 : 0);
@@ -234,6 +237,7 @@ export default function CrystalHeartFrame({ visible, showHint }: Props) {
   }, [photoGeo, roseRimGeo, goldRimGeo]);
 
   useFrame((state, delta) => {
+    if (paused) return;
     const root = rootRef.current;
     if (!root) return;
     visRef.current = THREE.MathUtils.damp(visRef.current, visible ? 1 : 0, 2.8, delta);
@@ -358,7 +362,7 @@ export default function CrystalHeartFrame({ visible, showHint }: Props) {
 
       {/* 5 Mini Polaroids of Phương orbiting slowly around the 3D Heart */}
       {HEART_ORBIT_PHOTOS.map((url, idx) => (
-        <OrbitMiniPolaroid key={url} url={url} index={idx} total={HEART_ORBIT_PHOTOS.length} />
+        <OrbitMiniPolaroid key={url} url={url} index={idx} total={HEART_ORBIT_PHOTOS.length} paused={paused} />
       ))}
     </group>
   );

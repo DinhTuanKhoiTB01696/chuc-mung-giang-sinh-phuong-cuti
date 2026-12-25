@@ -1,12 +1,14 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, Heart, Sparkles, X } from 'lucide-react';
 import type { MemoryChapter } from '../data/content';
 import { switchToOutroMoment } from '../utils/audioManager';
+import { isImageReady, preloadImages } from '../utils/imagePreloader';
 
 interface Props {
   chapter: MemoryChapter;
   totalChapters: number;
+  nextChapterFirstImage?: string;
   onClose: () => void;
   onCompleteChapter: (chapterId: number) => void;
 }
@@ -64,9 +66,19 @@ function renderHighlightedText(text: string, emphasis?: string[]): ReactNode {
  * - Both pages use 100% opaque warm cream-blush fine-art stationery paper (#FFF9F5 -> #FFF2F6).
  * - Right page features subtle ruled pink stationery lines, rose-gold inner border, and soft book-spine shadow.
  */
-export default function LetterModal({ chapter, totalChapters, onClose, onCompleteChapter }: Props) {
+export default function LetterModal({
+  chapter,
+  totalChapters,
+  nextChapterFirstImage,
+  onClose,
+  onCompleteChapter,
+}: Props) {
   const [slideIdx, setSlideIdx] = useState(0);
   const [direction, setDirection] = useState(1);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  const slide = chapter.slides[slideIdx] ?? chapter.slides[0];
+  const [isLoaded, setIsLoaded] = useState(() => isImageReady(slide.image));
 
   useEffect(() => {
     setSlideIdx(0);
@@ -77,14 +89,26 @@ export default function LetterModal({ chapter, totalChapters, onClose, onComplet
     }
   }, [chapter.id, totalChapters]);
 
+  // Sync loaded state when switching slides (instant if already cached or browser img.complete)
   useEffect(() => {
-    chapter.slides.forEach((s) => {
-      const img = new Image();
-      img.src = s.image;
-      const stk = new Image();
-      stk.src = s.sticker;
-    });
-  }, [chapter]);
+    const img = imgRef.current;
+    if (isImageReady(slide.image) || (img && img.complete && img.naturalWidth > 0)) {
+      setIsLoaded(true);
+    } else {
+      setIsLoaded(false);
+    }
+  }, [slide.image]);
+
+  // Prioritize preloading slide i+1, rest of current chapter, and first slide of chapter m+1
+  useEffect(() => {
+    const nextSlide = chapter.slides[slideIdx + 1];
+    preloadImages([
+      nextSlide?.image,
+      nextSlide?.sticker,
+      nextChapterFirstImage,
+      ...chapter.slides.flatMap((s) => [s.image, s.sticker]),
+    ]);
+  }, [chapter, slideIdx, nextChapterFirstImage]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -94,7 +118,6 @@ export default function LetterModal({ chapter, totalChapters, onClose, onComplet
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const slide = chapter.slides[slideIdx] ?? chapter.slides[0];
   const isLastSlide = slideIdx === chapter.slides.length - 1;
 
   const handleNext = () => {
@@ -177,14 +200,32 @@ export default function LetterModal({ chapter, totalChapters, onClose, onComplet
                 </span>
               </div>
 
-              {/* Clean 4:5 / 4:3 Photo Frame */}
-              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-[#ECC6D6] bg-[#F5E1E8] shadow-[0_8px_24px_-10px_rgba(110,45,70,0.22)] sm:aspect-square md:aspect-[4/5]">
+              {/* Clean 4:5 / 4:3 Photo Frame with soft rose-cream shimmer while decoding */}
+              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-[#ECC6D6] bg-[#F8E7EE] shadow-[0_8px_24px_-10px_rgba(110,45,70,0.22)] sm:aspect-square md:aspect-[4/5]">
+                {!isLoaded && (
+                  <div className="photo-shimmer pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2">
+                    <Heart
+                      className="h-7 w-7 animate-pulse fill-[#F48FB1]/55 text-[#D95B8F]"
+                      strokeWidth={1.7}
+                    />
+                    <span className="text-[11px] font-medium text-[#831843]/70">Đang mở ảnh xinh...</span>
+                  </div>
+                )}
+
                 <img
+                  key={slide.image}
+                  ref={imgRef}
                   src={slide.image}
                   alt={slide.imageCaption}
-                  className="h-full w-full object-cover"
-                  style={{ objectPosition: slide.imagePosition ?? '50% 22%' }}
+                  decoding="async"
+                  fetchPriority="high"
                   loading="eager"
+                  onLoad={() => setIsLoaded(true)}
+                  onError={() => setIsLoaded(true)}
+                  className={`h-full w-full object-cover transition-opacity duration-300 ${
+                    isLoaded ? 'opacity-100' : 'opacity-0'
+                  }`}
+                  style={{ objectPosition: slide.imagePosition ?? '50% 22%' }}
                 />
 
                 {/* IG Story progress segments */}

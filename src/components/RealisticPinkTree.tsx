@@ -233,13 +233,14 @@ interface Props {
   isMobile: boolean;
   revealed: boolean;
   shape: TreeShape;
+  paused?: boolean;
 }
 
 /**
  * Luxury Pink Atelier 3D Christmas Tree with smooth GPU morphing into a
  * Giant Glowing Beating 3D Heart (7,000 mobile / 11,000 desktop particles).
  */
-export default function RealisticPinkTree({ isMobile, revealed, shape }: Props) {
+export default function RealisticPinkTree({ isMobile, revealed, shape, paused = false }: Props) {
   const gl = useThree((s) => s.gl);
   const particleCount = isMobile ? 7000 : 11000;
 
@@ -634,6 +635,7 @@ export default function RealisticPinkTree({ isMobile, revealed, shape }: Props) 
   }, [particleGeo, particleMat, fairyGeo, fairyMat, ribbonGeo, risingGeo, risingMat]);
 
   useFrame((state, delta) => {
+    if (paused) return;
     const t = state.clock.elapsedTime;
     revealRef.current = THREE.MathUtils.damp(revealRef.current, revealed ? 1 : 0, 2.2, delta);
     const targetMorph = shape === 'heart' ? 1 : 0;

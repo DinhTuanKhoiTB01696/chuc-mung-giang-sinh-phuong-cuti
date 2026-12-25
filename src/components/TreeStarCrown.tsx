@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { TREE_TOP_Y } from './RealisticPinkTree';
 
 /** Sculpted champagne-gold 3D faceted star crowning the tree; fades out smoothly in Heart mode. */
-export default function TreeStarCrown({ visible }: { visible: boolean }) {
+export default function TreeStarCrown({ visible, paused = false }: { visible: boolean; paused?: boolean }) {
   const group = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
   const lightRef = useRef<THREE.PointLight>(null);
@@ -52,6 +52,7 @@ export default function TreeStarCrown({ visible }: { visible: boolean }) {
   }, []);
 
   useFrame((state, delta) => {
+    if (paused) return;
     const g = group.current;
     if (!g) return;
     visRef.current = THREE.MathUtils.damp(visRef.current, visible ? 1 : 0, 3.2, delta);

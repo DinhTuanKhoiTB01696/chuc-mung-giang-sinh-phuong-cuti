@@ -8,8 +8,9 @@ import LetterModal from './components/LetterModal';
 import ComfortBoxModal from './components/ComfortBoxModal';
 import ChristmasPrayerModal from './components/ChristmasPrayerModal';
 import FinaleOverlay from './components/FinaleOverlay';
-import { MEMORY_CHAPTERS } from './data/content';
+import { HEART_CENTER_PHOTOS, HEART_ORBIT_PHOTOS, MEMORY_CHAPTERS } from './data/content';
 import { audioManager, switchToOutroMoment } from './utils/audioManager';
+import { idlePreloadImages, preloadImages } from './utils/imagePreloader';
 
 /**
  * Luxury Pink Atelier 3D Christmas Tree & IG Flipbook for Nguyễn Mỹ Phương.
@@ -40,6 +41,25 @@ export default function App() {
   const toastTimerRef = useRef<number>();
 
   useEffect(() => audioManager.subscribe(setMuted), []);
+
+  // Preload Chapter 1 & 2 immediately on entry, then idle-preload Chapters 3-6 + 3D Heart portraits
+  useEffect(() => {
+    const priorityUrls = MEMORY_CHAPTERS.slice(0, 2).flatMap((ch) => [
+      ch.coverImage,
+      ...ch.slides.flatMap((s) => [s.image, s.sticker]),
+    ]);
+    preloadImages(priorityUrls);
+
+    const secondaryUrls = [
+      ...MEMORY_CHAPTERS.slice(2).flatMap((ch) => [
+        ch.coverImage,
+        ...ch.slides.flatMap((s) => [s.image, s.sticker]),
+      ]),
+      ...HEART_CENTER_PHOTOS,
+      ...HEART_ORBIT_PHOTOS,
+    ];
+    return idlePreloadImages(secondaryUrls, 3, 280);
+  }, []);
 
   useEffect(() => {
     if (stage !== 'atelier') return;
@@ -150,6 +170,10 @@ export default function App() {
 
   const activeChapter =
     activeChapterId !== null ? MEMORY_CHAPTERS.find((c) => c.id === activeChapterId) ?? null : null;
+  const nextChapterFirstImage =
+    activeChapter !== null
+      ? MEMORY_CHAPTERS.find((c) => c.id === activeChapter.id + 1)?.slides[0]?.image
+      : undefined;
   const anyModalOpen = activeChapter !== null || showComfort || showPrayer || showFinale;
   const hudVisible = stage === 'atelier' && !cleanView && !anyModalOpen;
 
@@ -161,7 +185,7 @@ export default function App() {
         isMobile={isMobile}
         unlockedUpTo={unlockedUpTo}
         completedIds={completedIds}
-        modalOpen={anyModalOpen}
+        paused={anyModalOpen}
         cleanView={cleanView}
         burstKey={burstKey}
         onChapterSelect={handleSelectChapter}
@@ -239,6 +263,7 @@ export default function App() {
             key="letter-modal"
             chapter={activeChapter}
             totalChapters={MEMORY_CHAPTERS.length}
+            nextChapterFirstImage={nextChapterFirstImage}
             onClose={() => setActiveChapterId(null)}
             onCompleteChapter={handleCompleteChapter}
           />

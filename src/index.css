@@ -223,6 +223,23 @@ button {
   animation: pulse-ring 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
 }
 
+/* Soft rose-cream shimmer placeholder while a modal photo decodes */
+@keyframes photo-shimmer-move {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.photo-shimmer {
+  background: linear-gradient(
+    110deg,
+    #f9e8ee 18%,
+    #fff7fa 38%,
+    #fde2ec 55%,
+    #f9e8ee 78%
+  );
+  background-size: 220% 100%;
+  animation: photo-shimmer-move 1.5s ease-in-out infinite;
+}
+
 /* Thin rose-gold scrollbar */
 .atelier-scroll {
   scrollbar-width: thin;

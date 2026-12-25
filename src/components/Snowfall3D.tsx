@@ -34,7 +34,7 @@ const frag = /* glsl */ `
 `;
 
 /** Soft drifting GPU snowglobe snow with subtle blush-pearl shimmer. */
-export default function Snowfall3D({ count = 380 }: { count?: number }) {
+export default function Snowfall3D({ count = 380, paused = false }: { count?: number; paused?: boolean }) {
   const gl = useThree((s) => s.gl);
 
   const { geometry, material } = useMemo(() => {
@@ -79,6 +79,7 @@ export default function Snowfall3D({ count = 380 }: { count?: number }) {
   }, [geometry, material]);
 
   useFrame((s) => {
+    if (paused) return;
     material.uniforms.uTime.value = s.clock.elapsedTime;
   });
 
