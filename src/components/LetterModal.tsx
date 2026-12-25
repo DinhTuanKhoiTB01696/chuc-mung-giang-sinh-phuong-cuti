@@ -304,25 +304,35 @@ export default function LetterModal({
                 </div>
 
                 {/* Action Row */}
-                <div className="mt-5 flex items-center gap-2.5 pt-1">
-                  {slideIdx > 0 && (
-                    <button
-                      type="button"
-                      onClick={handlePrev}
-                      aria-label="Trang trước"
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#E6B8CA] bg-white text-[#7A1E42] shadow-sm transition hover:bg-[#FFF0F5] active:scale-95"
-                    >
-                      <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
-                    </button>
+                <div className="mt-5 pt-1">
+                  {chapter.id === 1 && slideIdx === 0 && (
+                    <p className="mb-2 text-center text-[11px] font-medium text-[#831843]/80">
+                      <span className="inline-block rounded-full border border-[#F0C4D6] bg-white/95 px-2.5 py-0.5">
+                        Chạm nút hồng để lật trang • Đọc hết để mở mảnh tiếp theo
+                      </span>
+                    </p>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    className="flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#C84B7F] via-[#DF6898] to-[#E589AC] px-4 text-xs font-semibold tracking-wide text-white shadow-[0_10px_24px_-8px_rgba(200,75,127,0.65)] transition hover:brightness-105 active:scale-[0.98] sm:text-sm"
-                  >
-                    <span>{slide.nextButtonText}</span>
-                  </button>
+                  <div className="flex items-center gap-2.5">
+                    {slideIdx > 0 && (
+                      <button
+                        type="button"
+                        onClick={handlePrev}
+                        aria-label="Trang trước"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#E6B8CA] bg-white text-[#7A1E42] shadow-sm transition hover:bg-[#FFF0F5] active:scale-95"
+                      >
+                        <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      className="flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#C84B7F] via-[#DF6898] to-[#E589AC] px-4 text-xs font-semibold tracking-wide text-white shadow-[0_10px_24px_-8px_rgba(200,75,127,0.65)] transition hover:brightness-105 active:scale-[0.98] sm:text-sm"
+                    >
+                      <span>{slide.nextButtonText}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

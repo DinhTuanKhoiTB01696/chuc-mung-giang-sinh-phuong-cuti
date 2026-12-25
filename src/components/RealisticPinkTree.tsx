@@ -370,9 +370,9 @@ export default function RealisticPinkTree({ isMobile, revealed, shape, paused = 
       if (i < nHeartBody) {
         const t = sampleHeartT();
         const pt = heartXY(t);
-        // Sculpted 3D puffy heart ring/shell leaving a clear crystal sanctuary at center for Phương's heart portrait
-        const onOuterShell = Math.random() < 0.72;
-        const fill = onOuterShell ? 0.86 + Math.random() * 0.14 : 0.62 + Math.sqrt(Math.random()) * 0.25;
+        // Sculpted 3D puffy heart ring/shell leaving a wide clear crystal sanctuary (~67%+) for Phương's enlarged heart portrait
+        const onOuterShell = Math.random() < 0.74;
+        const fill = onOuterShell ? 0.88 + Math.random() * 0.12 : 0.68 + Math.sqrt(Math.random()) * 0.21;
         const x = pt.x * heartScale * fill + gauss() * 0.035;
         const y = pt.y * heartScale * fill + heartCenterY + gauss() * 0.035;
         const maxZ = 1.45 * Math.sqrt(Math.max(0.04, 1 - fill * fill));

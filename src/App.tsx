@@ -7,10 +7,13 @@ import HudControls from './components/HudControls';
 import LetterModal from './components/LetterModal';
 import ComfortBoxModal from './components/ComfortBoxModal';
 import ChristmasPrayerModal from './components/ChristmasPrayerModal';
+import QuickGuideModal from './components/QuickGuideModal';
 import FinaleOverlay from './components/FinaleOverlay';
 import { HEART_CENTER_PHOTOS, HEART_ORBIT_PHOTOS, MEMORY_CHAPTERS } from './data/content';
 import { audioManager, switchToOutroMoment } from './utils/audioManager';
 import { idlePreloadImages, preloadImages } from './utils/imagePreloader';
+
+const GUIDE_SEEN_KEY = 'phuong_v7_guide_seen';
 
 /**
  * Luxury Pink Atelier 3D Christmas Tree & IG Flipbook for Nguyễn Mỹ Phương.
@@ -29,6 +32,7 @@ export default function App() {
 
   const [showComfort, setShowComfort] = useState(false);
   const [showPrayer, setShowPrayer] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [showFinale, setShowFinale] = useState(false);
 
   const [muted, setMuted] = useState(false);
@@ -63,13 +67,36 @@ export default function App() {
 
   useEffect(() => {
     if (stage !== 'atelier') return;
+
+    let alreadySeen = false;
+    try {
+      alreadySeen = window.localStorage.getItem(GUIDE_SEEN_KEY) === '1';
+    } catch {
+      /* private browsing fallback */
+    }
+
+    // Show quick guide once right after camera fly-in completes
+    const guideTimer = !alreadySeen
+      ? window.setTimeout(() => setShowGuide(true), 2850)
+      : undefined;
+
     const t1 = window.setTimeout(() => setShowEntryHint(true), 2900);
     const t2 = window.setTimeout(() => setShowEntryHint(false), 10500);
     return () => {
+      if (guideTimer !== undefined) window.clearTimeout(guideTimer);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };
   }, [stage]);
+
+  const handleCloseGuide = useCallback(() => {
+    setShowGuide(false);
+    try {
+      window.localStorage.setItem(GUIDE_SEEN_KEY, '1');
+    } catch {
+      /* noop */
+    }
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -110,6 +137,7 @@ export default function App() {
       }
       setShowComfort(false);
       setShowPrayer(false);
+      setShowGuide(false);
       setShowFinale(false);
       setActiveChapterId(chapterId);
     },
@@ -174,7 +202,7 @@ export default function App() {
     activeChapter !== null
       ? MEMORY_CHAPTERS.find((c) => c.id === activeChapter.id + 1)?.slides[0]?.image
       : undefined;
-  const anyModalOpen = activeChapter !== null || showComfort || showPrayer || showFinale;
+  const anyModalOpen = activeChapter !== null || showComfort || showPrayer || showGuide || showFinale;
   const hudVisible = stage === 'atelier' && !cleanView && !anyModalOpen;
 
   return (
@@ -214,6 +242,7 @@ export default function App() {
         muted={muted}
         onToggleMute={() => audioManager.toggleMute()}
         onCleanView={() => handleCleanView(5)}
+        onOpenGuide={() => setShowGuide(true)}
         onOpenComfort={() => setShowComfort(true)}
         onOpenPrayer={() => setShowPrayer(true)}
         onSelectChapter={handleSelectChapter}
@@ -284,6 +313,11 @@ export default function App() {
             onBlessBurst={triggerCelebrate}
           />
         )}
+      </AnimatePresence>
+
+      {/* Hướng dẫn nhanh (tự hiện 1 lần sau Hold-to-Ignite, mở lại bằng nút ? góc trên) */}
+      <AnimatePresence>
+        {showGuide && <QuickGuideModal key="guide-modal" onClose={handleCloseGuide} />}
       </AnimatePresence>
 
       {/* Dual Grand Finale Overlay */}

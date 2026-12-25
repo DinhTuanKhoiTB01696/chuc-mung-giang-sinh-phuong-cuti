@@ -5,12 +5,23 @@ import { Sparkles } from 'lucide-react';
 import * as THREE from 'three';
 import { HEART_CENTER_PHOTOS, HEART_ORBIT_PHOTOS } from '../data/content';
 
+const HEART_SCALE = 0.128; // ~25% larger than V6 (~60% of the glowing particle heart's interior)
+const HEART_ASPECT = 32 / 28.9; // Natural width/height aspect ratio of parametric heart curve (~1.107)
+
+// Tailored vertical framing bias per solo photo so Phương's head clears the top cleft while keeping flowers/scenery full
+const CENTER_VERTICAL_BIASES: number[] = [
+  0.92, // 1/5 phuong-pink-hydrangea-heart.jpg (900x900) - full face + entire pink hydrangea bouquet
+  0.72, // 2/5 phuong-christmas-bears.jpg (883x885)
+  0.78, // 3/5 phuong-kimono-pink.jpg (880x900)
+  0.64, // 4/5 phuong-closeup-sweet.jpg (900x900 straightened)
+  0.5,  // 5/5 phuong-ao-dai.jpg (900x649 landscape, full height visible)
+];
+
 /**
- * Safely loads a portrait photo texture with sharp filtering and cover cropping.
- * Always triggers a fresh Texture object so React keys (`key={tex.uuid}`) force
- * Three.js to compile `USE_MAP` cleanly (preventing flat solid-color panels).
+ * Loads a portrait photo texture with gentle `object-cover` framing against `targetAspect`.
+ * Always produces a fresh Texture UUID so `<meshBasicMaterial key={tex.uuid}>` compiles `USE_MAP` reliably.
  */
-function usePortraitTexture(url: string, verticalBias = 0.68) {
+function usePortraitTexture(url: string, targetAspect = 1.0, verticalBias = 0.68) {
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
 
   useEffect(() => {
@@ -33,13 +44,20 @@ function usePortraitTexture(url: string, verticalBias = 0.68) {
 
         const img = tex.image as HTMLImageElement | undefined;
         if (img && img.width && img.height) {
-          const aspect = img.width / img.height;
-          if (aspect > 1) {
-            tex.repeat.set(1 / aspect, 1);
-            tex.offset.set((1 - 1 / aspect) / 2, 0);
-          } else if (aspect < 1) {
-            tex.repeat.set(1, aspect);
-            tex.offset.set(0, (1 - aspect) * verticalBias);
+          const imgAspect = img.width / img.height;
+          if (imgAspect > targetAspect) {
+            // Landscape photo relative to target frame: keep full height, gently crop left/right equally
+            const rx = targetAspect / imgAspect;
+            tex.repeat.set(rx, 1);
+            tex.offset.set((1 - rx) * 0.5, 0);
+          } else if (imgAspect < targetAspect) {
+            // Square or portrait photo relative to target frame: keep full width, gentle vertical positioning
+            const ry = imgAspect / targetAspect;
+            tex.repeat.set(1, ry);
+            tex.offset.set(0, (1 - ry) * verticalBias);
+          } else {
+            tex.repeat.set(1, 1);
+            tex.offset.set(0, 0);
           }
         }
         tex.needsUpdate = true;
@@ -56,53 +74,49 @@ function usePortraitTexture(url: string, verticalBias = 0.68) {
         return null;
       });
     };
-  }, [url, verticalBias]);
+  }, [url, targetAspect, verticalBias]);
 
   return texture;
 }
 
-/** Builds a smooth heart-shaped planar geometry with normalized [0..1] UVs + thin rose-gold rim tubes. */
+/** Builds a smooth enlarged heart-shaped planar mesh with true [0..1] bounding-box UVs + delicate rose-gold rims. */
 function buildHeartFrameGeometries() {
-  const samples = 96;
-  const scale = 0.102;
+  const samples = 112;
   const pts2D: THREE.Vector2[] = [];
   const pts3D: THREE.Vector3[] = [];
 
   for (let i = 0; i < samples; i++) {
     const t = (i / samples) * Math.PI * 2;
-    const x = 16 * Math.pow(Math.sin(t), 3) * scale;
-    const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * scale;
+    const x = 16 * Math.pow(Math.sin(t), 3) * HEART_SCALE;
+    const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * HEART_SCALE;
     pts2D.push(new THREE.Vector2(x, y));
     pts3D.push(new THREE.Vector3(x, y, 0));
   }
 
   const shape = new THREE.Shape(pts2D);
-  const photoGeo = new THREE.ShapeGeometry(shape, 48);
+  const photoGeo = new THREE.ShapeGeometry(shape, 56);
 
-  // Normalize UVs cleanly into [0..1] square centered on the heart silhouette
+  // Map exact heart bounding box directly to [0..1] x [0..1] so `object-cover` math uses HEART_ASPECT cleanly
   photoGeo.computeBoundingBox();
   const bb = photoGeo.boundingBox!;
   const sizeX = bb.max.x - bb.min.x;
   const sizeY = bb.max.y - bb.min.y;
-  const span = Math.max(sizeX, sizeY);
-  const padX = (span - sizeX) * 0.5;
-  const padY = (span - sizeY) * 0.5;
 
   const posAttr = photoGeo.attributes.position;
   const uvs = new Float32Array(posAttr.count * 2);
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i);
     const y = posAttr.getY(i);
-    uvs[i * 2] = (x - bb.min.x + padX) / span;
-    uvs[i * 2 + 1] = (y - bb.min.y + padY) / span;
+    uvs[i * 2] = (x - bb.min.x) / sizeX;
+    uvs[i * 2 + 1] = (y - bb.min.y) / sizeY;
   }
   photoGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   photoGeo.computeVertexNormals();
 
   // Delicate double rose-gold (#f8b4cc) & champagne (#ffd79a) crystal rim tubes
   const rimCurve = new THREE.CatmullRomCurve3(pts3D, true);
-  const roseRimGeo = new THREE.TubeGeometry(rimCurve, 128, 0.038, 12, true);
-  const goldRimGeo = new THREE.TubeGeometry(rimCurve, 128, 0.018, 10, true);
+  const roseRimGeo = new THREE.TubeGeometry(rimCurve, 140, 0.042, 12, true);
+  const goldRimGeo = new THREE.TubeGeometry(rimCurve, 140, 0.02, 10, true);
 
   return { photoGeo, roseRimGeo, goldRimGeo };
 }
@@ -117,12 +131,12 @@ interface OrbitPolaroidProps {
 function OrbitMiniPolaroid({ url, index, total, paused }: OrbitPolaroidProps) {
   const groupRef = useRef<THREE.Group>(null);
   const camera = useThree((s) => s.camera);
-  const photoTex = usePortraitTexture(url, 0.68);
+  const photoTex = usePortraitTexture(url, 1.0, 0.72);
 
   const orbit = useMemo(() => {
     const baseAngle = (index / total) * Math.PI * 2 + 0.4;
-    const radius = 4.35 + (index % 2) * 0.65;
-    const baseY = -0.35 + ((index * 0.68) % 2.2);
+    const radius = 4.45 + (index % 2) * 0.65;
+    const baseY = -0.2 + ((index * 0.68) % 2.2);
     const speed = 0.14 + (index % 3) * 0.025;
     return { baseAngle, radius, baseY, speed };
   }, [index, total]);
@@ -144,13 +158,11 @@ function OrbitMiniPolaroid({ url, index, total, paused }: OrbitPolaroidProps) {
 
   return (
     <group ref={groupRef}>
-      {/* Cream-blush mini Polaroid body (z spans -0.012..+0.012) */}
       <mesh>
         <boxGeometry args={[0.72, 0.88, 0.024]} />
         <meshStandardMaterial color="#e8dce2" roughness={0.62} metalness={0.04} toneMapped />
       </mesh>
 
-      {/* Front portrait clearly separated at z = +0.018; keyed by tex.uuid so USE_MAP compiles reliably */}
       <mesh position={[0, 0.07, 0.018]}>
         <planeGeometry args={[0.62, 0.62]} />
         <meshBasicMaterial
@@ -164,7 +176,6 @@ function OrbitMiniPolaroid({ url, index, total, paused }: OrbitPolaroidProps) {
         />
       </mesh>
 
-      {/* Back portrait clearly separated at z = -0.018 */}
       <mesh position={[0, 0.07, -0.018]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[0.62, 0.62]} />
         <meshBasicMaterial
@@ -178,7 +189,6 @@ function OrbitMiniPolaroid({ url, index, total, paused }: OrbitPolaroidProps) {
         />
       </mesh>
 
-      {/* Delicate champagne pin at top */}
       <mesh position={[0, 0.46, 0]}>
         <sphereGeometry args={[0.032, 12, 12]} />
         <meshPhysicalMaterial color="#ffd79a" metalness={0.85} roughness={0.2} clearcoat={1} />
@@ -194,11 +204,10 @@ interface Props {
 }
 
 /**
- * 3D Crystal Heart Photo Frame floating inside the glowing 3D Heart core (Heart mode only):
- * - Displays ONLY Phương's solo portraits (tap center heart to cycle through 5 photos)
- * - Soft heart-shaped crop with thin rose-gold (#f8b4cc) & champagne (#ffd79a) rim
- * - Guaranteed real photo texture rendering via `key={centerTex.uuid}` + `needsUpdate` + clean Z separation
- * - Surrounded by 5 mini Polaroids of Phương orbiting peacefully
+ * Enlarged 3D Crystal Heart Photo Frame floating inside the glowing 3D Heart core (Heart mode only):
+ * - Occupies ~60% of the particle heart interior so Phương's face, bouquet, and scenery shine cleanly
+ * - Displays ONLY Phương's 5 solo portraits (tap center heart or pill below to cycle)
+ * - Hint pill sits cleanly below the bottom tip of the glowing particle heart to never block art or Polaroids
  */
 export default function CrystalHeartFrame({ visible, showHint, paused = false }: Props) {
   const rootRef = useRef<THREE.Group>(null);
@@ -209,14 +218,17 @@ export default function CrystalHeartFrame({ visible, showHint, paused = false }:
   const [photoIdx, setPhotoIdx] = useState(0);
   const [hovered, setHovered] = useState(false);
 
-  const currentUrl = HEART_CENTER_PHOTOS[photoIdx % HEART_CENTER_PHOTOS.length];
-  const centerTex = usePortraitTexture(currentUrl, 0.68);
+  const safeIdx = photoIdx % HEART_CENTER_PHOTOS.length;
+  const currentUrl = HEART_CENTER_PHOTOS[safeIdx];
+  const currentBias = CENTER_VERTICAL_BIASES[safeIdx] ?? 0.72;
+  const centerTex = usePortraitTexture(currentUrl, HEART_ASPECT, currentBias);
 
   const { photoGeo, roseRimGeo, goldRimGeo } = useMemo(() => buildHeartFrameGeometries(), []);
 
   useEffect(() => {
     HEART_CENTER_PHOTOS.forEach((src) => {
       const img = new Image();
+      img.decoding = 'async';
       img.src = src;
     });
   }, []);
@@ -251,14 +263,14 @@ export default function CrystalHeartFrame({ visible, showHint, paused = false }:
       const beatCycle = (t * 1.18) % 1.0;
       const beat1 = Math.exp(-Math.pow((beatCycle - 0.14) / 0.065, 2));
       const beat2 = Math.exp(-Math.pow((beatCycle - 0.3) / 0.075, 2)) * 0.62;
-      const pulse = 1 + (beat1 + beat2) * 0.055 + (hovered ? 0.04 : 0);
+      const pulse = 1 + (beat1 + beat2) * 0.05 + (hovered ? 0.035 : 0);
       core.scale.setScalar(pulse);
-      core.position.y = 0.72 + Math.sin(t * 1.15) * 0.055;
+      core.position.y = 0.78 + Math.sin(t * 1.15) * 0.05;
 
       const targetYaw = Math.atan2(camera.position.x, camera.position.z);
       const yawDiff = Math.atan2(Math.sin(targetYaw - core.rotation.y), Math.cos(targetYaw - core.rotation.y));
       core.rotation.y += yawDiff * Math.min(1, delta * 3.2);
-      core.rotation.z = Math.sin(t * 0.9) * 0.035;
+      core.rotation.z = Math.sin(t * 0.9) * 0.03;
     }
   });
 
@@ -273,10 +285,10 @@ export default function CrystalHeartFrame({ visible, showHint, paused = false }:
 
   return (
     <group ref={rootRef}>
-      {/* Central 3D Crystal Heart Photo Frame (no blocking z=0 plane; front/back separated on Z) */}
+      {/* Central Enlarged 3D Crystal Heart Photo Frame */}
       <group
         ref={coreRef}
-        position={[0, 0.72, 0]}
+        position={[0, 0.78, 0]}
         onClick={(e) => {
           e.stopPropagation();
           handleCyclePhoto();
@@ -287,8 +299,7 @@ export default function CrystalHeartFrame({ visible, showHint, paused = false }:
         }}
         onPointerOut={() => setHovered(false)}
       >
-        {/* Front heart-cropped portrait (z = +0.028, key forces USE_MAP shader recompile) */}
-        <mesh geometry={photoGeo} position={[0, 0, 0.028]}>
+        <mesh geometry={photoGeo} position={[0, 0, 0.03]}>
           <meshBasicMaterial
             key={centerTex ? `heart-f-${centerTex.uuid}` : 'heart-f-loading'}
             map={centerTex ?? undefined}
@@ -301,8 +312,7 @@ export default function CrystalHeartFrame({ visible, showHint, paused = false }:
           />
         </mesh>
 
-        {/* Back heart-cropped portrait (z = -0.028, facing -Z) */}
-        <mesh geometry={photoGeo} position={[0, 0, -0.028]} rotation={[0, Math.PI, 0]}>
+        <mesh geometry={photoGeo} position={[0, 0, -0.03]} rotation={[0, Math.PI, 0]}>
           <meshBasicMaterial
             key={centerTex ? `heart-b-${centerTex.uuid}` : 'heart-b-loading'}
             map={centerTex ?? undefined}
@@ -329,7 +339,7 @@ export default function CrystalHeartFrame({ visible, showHint, paused = false }:
         </mesh>
 
         {/* Inner champagne-gold highlight filament (#ffd79a) */}
-        <mesh geometry={goldRimGeo} scale={[1.03, 1.03, 1.03]}>
+        <mesh geometry={goldRimGeo} scale={[1.028, 1.028, 1.028]}>
           <meshPhysicalMaterial
             color="#ffd79a"
             emissive="#ffd79a"
@@ -340,25 +350,26 @@ export default function CrystalHeartFrame({ visible, showHint, paused = false }:
             toneMapped
           />
         </mesh>
-
-        {visible && showHint && (
-          <Html position={[0, -1.96, 0]} center distanceFactor={11} zIndexRange={[15, 0]}>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleCyclePhoto();
-              }}
-              className="polaroid-pill whitespace-nowrap text-[11px] text-[#FCE7F3]"
-            >
-              <Sparkles className="h-3 w-3 text-champagne" strokeWidth={1.9} />
-              <span>
-                Chạm trái tim đổi ảnh ({photoIdx + 1}/{HEART_CENTER_PHOTOS.length})
-              </span>
-            </button>
-          </Html>
-        )}
       </group>
+
+      {/* Positioned cleanly below the glowing particle heart's bottom tip so it never obscures photos or Polaroids */}
+      {visible && showHint && (
+        <Html position={[0, -3.12, 0]} center distanceFactor={11.5} zIndexRange={[15, 0]}>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleCyclePhoto();
+            }}
+            className="polaroid-pill whitespace-nowrap text-[11px] text-[#FCE7F3]"
+          >
+            <Sparkles className="h-3 w-3 text-champagne" strokeWidth={1.9} />
+            <span>
+              Chạm trái tim đổi ảnh ({safeIdx + 1}/{HEART_CENTER_PHOTOS.length})
+            </span>
+          </button>
+        </Html>
+      )}
 
       {/* 5 Mini Polaroids of Phương orbiting slowly around the 3D Heart */}
       {HEART_ORBIT_PHOTOS.map((url, idx) => (

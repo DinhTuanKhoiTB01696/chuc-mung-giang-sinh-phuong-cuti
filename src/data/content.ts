@@ -28,9 +28,15 @@ export const SITE_CONFIG = {
   senderName: "Khôi",
 };
 
+export interface HeartPhotoItem {
+  url: string;
+  /** Vertical UV bias in [0..1] (0 = bottom-aligned, 0.5 = centered, 1 = top-aligned / more headroom) */
+  verticalBias: number;
+}
+
 /** Solo portraits of Phương displayed inside the 3D Crystal Heart Core (tap to cycle). */
 export const HEART_CENTER_PHOTOS: string[] = [
-  "/images/phuong-pink-hydrangea.jpg",
+  "/images/phuong-pink-hydrangea-heart.jpg",
   "/images/phuong-christmas-bears.jpg",
   "/images/phuong-kimono-pink.jpg",
   "/images/phuong-closeup-sweet.jpg",

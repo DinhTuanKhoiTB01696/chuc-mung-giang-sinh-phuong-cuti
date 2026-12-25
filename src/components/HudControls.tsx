@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BookOpen, Camera, Check, Heart, Lock, Sparkles, TreePine, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Camera, Check, Heart, HelpCircle, Lock, Sparkles, TreePine, Volume2, VolumeX } from 'lucide-react';
 import { MEMORY_CHAPTERS, SITE_CONFIG } from '../data/content';
 import { TRACK_LABEL } from '../utils/audioManager';
 import type { TreeShape } from './RealisticPinkTree';
@@ -14,6 +14,7 @@ interface Props {
   muted: boolean;
   onToggleMute: () => void;
   onCleanView: () => void;
+  onOpenGuide: () => void;
   onOpenComfort: () => void;
   onOpenPrayer: () => void;
   onSelectChapter: (chapterId: number) => void;
@@ -35,6 +36,7 @@ export default function HudControls({
   muted,
   onToggleMute,
   onCleanView,
+  onOpenGuide,
   onOpenComfort,
   onOpenPrayer,
   onSelectChapter,
@@ -67,6 +69,16 @@ export default function HudControls({
             </div>
 
             <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                title="Hướng dẫn nhanh"
+                aria-label="Mở hướng dẫn nhanh"
+                className="pink-glass flex h-9 w-9 items-center justify-center rounded-full text-[#FCE7F3] transition hover:border-blush-200/60 hover:text-white active:scale-95"
+              >
+                <HelpCircle className="h-4 w-4 text-blush-200" strokeWidth={1.8} />
+              </button>
+
               <button
                 type="button"
                 onClick={onCleanView}
