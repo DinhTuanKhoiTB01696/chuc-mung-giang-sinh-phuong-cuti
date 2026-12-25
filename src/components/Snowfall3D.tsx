@@ -9,17 +9,17 @@ const vert = /* glsl */ `
   attribute float aPhase;
   attribute float aSize;
   varying float vAlpha;
-  const float H = 22.0;
+  const float H = 18.0;
+
   void main() {
     vec3 p = position;
-    p.y = mod(p.y - uTime * aSpeed + H * 0.5, H) - H * 0.5;
-    p.x += sin(uTime * 0.4 + aPhase) * 0.6;
-    p.z += cos(uTime * 0.3 + aPhase * 1.3) * 0.4;
+    p.y = mod(p.y - uTime * aSpeed + H * 0.5, H) - H * 0.5 + 1.2;
+    p.x += sin(uTime * 0.42 + aPhase) * 0.55;
+    p.z += cos(uTime * 0.34 + aPhase * 1.25) * 0.42;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = aSize * uPixelRatio * 42.0 / -mv.z;
-    // fade near top/bottom bounds
-    vAlpha = smoothstep(H * 0.5, H * 0.35, abs(p.y)) * 0.85;
+    gl_PointSize = aSize * uPixelRatio * 40.0 / max(-mv.z, 1.0);
+    vAlpha = smoothstep(H * 0.5, H * 0.32, abs(p.y - 1.2)) * 0.78;
   }
 `;
 
@@ -28,13 +28,13 @@ const frag = /* glsl */ `
   void main() {
     float d = length(gl_PointCoord - 0.5);
     if (d > 0.5) discard;
-    float a = pow(1.0 - d * 2.0, 1.6) * vAlpha;
-    gl_FragColor = vec4(vec3(0.92, 0.95, 1.0) * a * 0.55, a);
+    float a = pow(1.0 - d * 2.0, 1.7) * vAlpha;
+    gl_FragColor = vec4(vec3(1.0, 0.93, 0.96) * a * 0.62, a);
   }
 `;
 
-/** Soft drifting GPU snowfall — positions animate entirely in the shader. */
-export default function Snowfall3D({ count = 400 }: { count?: number }) {
+/** Soft drifting GPU snowglobe snow with subtle blush-pearl shimmer. */
+export default function Snowfall3D({ count = 380 }: { count?: number }) {
   const gl = useThree((s) => s.gl);
 
   const { geometry, material } = useMemo(() => {
@@ -44,14 +44,14 @@ export default function Snowfall3D({ count = 400 }: { count?: number }) {
     const phase = new Float32Array(count);
     const size = new Float32Array(count);
     for (let i = 0; i < count; i++) {
-      const r = 2 + Math.random() * 14;
+      const r = 1.8 + Math.random() * 13;
       const a = Math.random() * Math.PI * 2;
       pos[i * 3] = Math.cos(a) * r;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * 22;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 18;
       pos[i * 3 + 2] = Math.sin(a) * r;
-      speed[i] = 0.35 + Math.random() * 0.6;
+      speed[i] = 0.28 + Math.random() * 0.52;
       phase[i] = Math.random() * Math.PI * 2;
-      size[i] = 0.5 + Math.random() * 1.1;
+      size[i] = 0.45 + Math.random() * 1.05;
     }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('aSpeed', new THREE.BufferAttribute(speed, 1));
@@ -71,9 +71,11 @@ export default function Snowfall3D({ count = 400 }: { count?: number }) {
     return { geometry: g, material: m };
   }, [count, gl]);
 
-  useEffect(() => () => {
-    geometry.dispose();
-    material.dispose();
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+      material.dispose();
+    };
   }, [geometry, material]);
 
   useFrame((s) => {

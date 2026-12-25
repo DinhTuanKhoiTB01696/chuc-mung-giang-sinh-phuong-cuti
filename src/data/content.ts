@@ -1,121 +1,231 @@
-/* =====================================================================
- *  NỘI DUNG CÓ THỂ CHỈNH SỬA — EDITABLE CONTENT
- *  ---------------------------------------------------------------------
- *  Toàn bộ chữ hiển thị trên trang nằm ở file này.
- *  Muốn đổi tên, xưng hô (anh/em), lời chúc hay thêm ảnh: chỉ cần sửa ở đây.
- *
- *  Thêm ảnh: bỏ ảnh vào thư mục /public/images/ rồi điền đường dẫn
- *  vào trường `image` của lá thư, ví dụ: image: '/images/memory-1.jpg'
- *  (Nếu ảnh không tồn tại, trang sẽ tự ẩn khung ảnh — không bị lỗi.)
- *
- *  Thêm nhạc: bỏ file nhạc vào /public/music/bgm.mp3
- *  (Không có file thì trang tự phát hộp nhạc Giáng Sinh tổng hợp.)
- * ===================================================================== */
-
-export interface MemoryLetter {
-  id: number;
-  orbLabel: string;
-  chapter: string;
-  title: string;
-  subtitle: string;
-  paragraphs: string[];
-  quote: string;
-  signature: string;
-  image?: string; // Optional: put photo in /public/images/ and add path like '/images/photo1.jpg'
+export interface MemorySlide {
+  image: string;
+  imageCaption: string;
+  sticker: string;
+  text: string;
+  highlight?: string;
+  nextButtonText: string;
 }
 
-/** Thông tin chung của trang */
+export interface MemoryChapter {
+  id: number;
+  orbLabel: string;
+  dateTag: string;
+  title: string;
+  coverImage: string;
+  slides: MemorySlide[];
+}
+
 export const SITE_CONFIG = {
-  /** Tên người nhận (hiển thị to ở màn hình mở đầu) */
   recipientName: "Nguyễn Mỹ Phương",
-  /** Tên gọi thân mật */
-  nickname: "người đẹp",
-  /** Tên người gửi */
+  introEyebrow: "25 • 12 • 2026",
+  introSubtitle: "Có một góc Giáng Sinh màu hồng nhỏ tui làm riêng cho người đẹp nè. Nhấn giữ trái tim để mở nhé 🫶",
   senderName: "Khôi",
-  holidayLabel: "Giáng Sinh 2026",
-  /** Dòng chữ nhỏ phía trên tên ở màn hình mở đầu */
-  introEyebrow: "GỬI ĐẾN MỘT NGƯỜI ĐẶC BIỆT • NOEL 2026",
-  introSubtitle: "Có một vũ trụ Giáng Sinh nhỏ anh làm riêng cho người đẹp...",
-  introHint: "Nhấn giữ trái tim để thắp sáng đêm Noel",
-  introTapHint: "Giữ lâu thêm một chút nữa nhé ✨",
-  /** Dòng chào ở thanh trên cùng */
-  headerGreeting: "Merry Christmas, Mỹ Phương ✨",
-  finaleTitle: "Merry Christmas, Người Đẹp ✨",
-  finaleMessage:
-    "Chúc Nguyễn Mỹ Phương một mùa Giáng Sinh thật ấm áp, bình yên và lúc nào cũng cười thật tươi nhé!",
-  finaleCta: "Nhận lời chúc & Thắp sáng trái tim ✨",
-  screenshotLabel: "Chụp màn hình lưu niệm",
-  /** Gợi ý hiển thị khi mới vào vũ trụ 3D */
-  universeHint: "Chạm vào những ngôi sao đang bay để đọc thư nhé ✦",
 };
 
-/** Nhãn của các nút đổi hình trong thanh điều khiển */
-export const SHAPE_LABELS = {
-  tree: { emoji: "🎄", label: "Cây Thông" },
-  heart: { emoji: "💖", label: "Trái Tim" },
-  galaxy: { emoji: "🌌", label: "Vũ Trụ" },
-} as const;
-
-/** 4 lá thư tương ứng 4 ngôi sao kỷ niệm */
-export const MEMORY_LETTERS: MemoryLetter[] = [
+export const MEMORY_CHAPTERS: MemoryChapter[] = [
   {
     id: 1,
-    orbLabel: "01 • Người đẹp",
-    chapter: "Ngôi sao thứ nhất",
-    title: "Gửi người đẹp Nguyễn Mỹ Phương",
-    subtitle: "Lý do phía sau một cái tên gọi quen thuộc",
-    paragraphs: [
-      "Hôm nay là Giáng Sinh rồi, anh không giỏi nói mấy lời quá hoa mỹ, nên anh muốn tự tay gói ghém một chút ánh sáng, một chút tuyết rơi và cả những điều thật lòng nhất của mình vào vũ trụ nhỏ này để tặng em.",
-      "Nhiều lúc anh cứ hay gọi Phương là “người đẹp”, nghe thì tưởng như đang trêu cho vui thôi, nhưng thật ra trong mắt anh em xinh thật — một kiểu xinh xắn rất riêng khiến mỗi lần nhìn thấy là mọi mệt mỏi trong ngày tự nhiên dịu lại hẳn.",
-      "Giữa rất nhiều người đi ngang qua cuộc sống này, được quen biết và ở cạnh trò chuyện với em là một trong những điều may mắn và đáng trân trọng nhất với anh trong năm nay.",
-    ],
-    quote: "Giáng Sinh có hàng nghìn ánh đèn rực rỡ, nhưng nụ cười của em vẫn là thứ sáng nhất.",
-    signature: "Người hay gọi em là người đẹp",
-    // image: "/images/memory-1.jpg",
+    orbLabel: "01 • Đá note",
+    dateTag: "Khởi đầu bất ngờ",
+    title: "Từ 'đề xuất bạn bè' tới màn đá note xuyên đêm",
+    coverImage: "/images/phuong-ao-dai.jpg",
+    slides: [
+      {
+        image: "/images/phuong-ao-dai.jpg",
+        imageCaption: "Vô stalk chơi chơi ai ngờ đẹp thiệt 😳",
+        sticker: "/stickers/sticker-flower-cat.png",
+        text: "Ban đầu lướt FB thấy đề xuất bạn bè, tui vô stalk chơi chơi thôi ai ngờ thấy người đẹp thiệt 😳. Mấy bữa sau thấy story có nhỏ bạn cấp 2 của tui là Trúc, nhắn hỏi mới biết là bạn Trúc — lúc đó nhìn hai bà giống nhau quá trời tưởng chị em họ hàng luôn á 🤡.",
+        nextButtonText: "Xong sao nữa nè →"
+      },
+      {
+        image: "/images/phuong-window-smile.jpg",
+        imageCaption: "Duyệt kết bạn nhanh bất ngờ luôn 🫣",
+        sticker: "/stickers/sticker-camera-cat.png",
+        text: "Xong tui bấm kết bạn thử, không nhớ tốc độ bà duyệt bao nhiêu giây mà nhanh bất ngờ luôn 🫣. Tối đó thấy bà đăng note, tui đá note chọc chơi thôi ai ngờ bà cũng để ý thật, thế là hai đứa đá qua đá lại hết 1–2 đêm 🐧.",
+        nextButtonText: "Đọc tiếp khúc nhắn tin →"
+      },
+      {
+        image: "/images/phuong-pinwheel.jpg",
+        imageCaption: "Thẳng thắn & dễ thương theo cách riêng 🫶",
+        sticker: "/stickers/sticker-flower-cat.png",
+        text: "Đá note hoài thấy hơi mệt nên tui đánh liều nhắn tin trước luôn 😋. Mà lạ lắm nha, nhắn tin đêm với bà tự nhiên thấy vui ngang — ở cạnh một người thẳng thắn, không kiểu bánh bèo mà có nét dễ thương riêng như bà làm tui thoải mái cực kỳ 🫶.",
+        highlight: "Ở cạnh bà tui thấy thoải mái vì chẳng ai phải diễn vai gì cả.",
+        nextButtonText: "Mở khóa mảnh số 2 →"
+      }
+    ]
   },
   {
     id: 2,
-    orbLabel: "02 • Hôm ấy",
-    chapter: "Ngôi sao thứ hai",
-    title: "King BBQ, Nhà Tù Hạnh Phúc & Một Cái Nắm Tay",
-    subtitle: "Một buổi hẹn tưởng bình thường mà nhớ mãi không quên",
-    paragraphs: [
-      "Anh vẫn nhớ rất rõ buổi tụi mình đi chơi hôm ấy — từ lúc ngồi ăn nướng xèo xèo ở King BBQ Vincom Biên Hòa, cho đến lúc cùng nhau vào rạp xem bộ phim Nhà Tù Hạnh Phúc.",
-      "Thú thật là nội dung phim hay tới đâu anh cũng không nhớ bằng khoảnh khắc anh được nắm tay em trong rạp. Bàn tay em vừa ấm áp, vừa mềm mại, cảm giác lúc đó vừa hồi hộp, vừa bình yên đến lạ.",
-      "Có những khoảnh khắc nhỏ xíu thôi nhưng tự nhiên lại ở trong trí nhớ rất lâu. Và cái nắm tay hôm ấy chính là một trong những kỷ niệm ngọt ngào nhất mà anh luôn muốn giữ thật kỹ.",
-    ],
-    quote: "Nắm tay em hôm đó, tự nhiên thấy mùa đông ngoài kia chẳng còn lạnh chút nào nữa.",
-    signature: "Vẫn nhớ cảm giác ấm áp hôm ấy",
-    // image: "/images/memory-2.jpg",
+    orbLabel: "02 • Chuyến xe đầu",
+    dateTag: "Lần đầu đón bà",
+    title: "Chuyến xe đầu tiên & lý do tui luôn chủ động",
+    coverImage: "/images/phuong-ao-dai-desk.jpg",
+    slides: [
+      {
+        image: "/images/phuong-ao-dai-desk.jpg",
+        imageCaption: "Hên sao hôm đó được về sớm 😮‍💨",
+        sticker: "/stickers/sticker-envelope-cat.png",
+        text: "Nhớ bữa bà đi học mà mẹ bà bị ốm không ai đón, phải tự đi xe bus rồi bắt xe về không? Tui nghe thấy bất tiện quá, hên sao hôm đó tui đi làm được về sớm nên chạy qua đón người đẹp về luôn 😮‍💨.",
+        nextButtonText: "Còn một chuyện trùng hợp nữa →"
+      },
+      {
+        image: "/images/gift-waiting-pink.jpg",
+        imageCaption: "Trái đất tròn thiệt sự 🗿",
+        sticker: "/stickers/sticker-camera-cat.png",
+        text: "Đó là lần đầu tui hẹn gặp riêng để chở bà về, cũng là lần đầu phát hiện nhà bà gần ngay nhà bạn học chung với tui hồi ở FPT luôn 🗿.",
+        nextButtonText: "Lý do tui hay chủ động →"
+      },
+      {
+        image: "/images/phuong-ao-dai-desk.jpg",
+        imageCaption: "Muốn giúp bà thấy bình yên hơn 💗",
+        sticker: "/stickers/sticker-envelope-cat.png",
+        text: "Nhiều lúc thấy tui hay chủ động, thật ra không chỉ vì muốn gặp bà nhiều hơn đâu. Tui biết trước đây bà cũng từng trải qua những chuyện tình cảm chưa đi tới đâu, nên tui muốn dùng cách riêng của mình để quan tâm và giúp bà thấy bình yên hơn.",
+        highlight: "Đoạn đường phía trước có chông gai cỡ nào tui vẫn muốn thử đi cùng bà 💗.",
+        nextButtonText: "Mở khóa mảnh số 3 →"
+      }
+    ]
   },
   {
     id: 3,
-    orbLabel: "03 • Chuyến xe về",
-    chapter: "Ngôi sao thứ ba",
-    title: "Đoạn Đường Về & Lời Nhắc 'Ôm Kẻo Ngã'",
-    subtitle: "Chỉ ước đèn đỏ lâu hơn một chút, đường về dài thêm một đoạn",
-    paragraphs: [
-      "Lúc chở em về sau buổi đi chơi, tụi mình cũng chỉ kể nhau nghe vài câu chuyện vu vơ đời thường thôi, vậy mà không hiểu sao anh lại thấy vui và thoải mái đến thế.",
-      "Nhớ cái lúc anh bảo em ôm anh kẻo ngã trên xe không? Nói ra thì có vẻ hơi tranh thủ một tí, nhưng thật lòng lúc đó vừa muốn em ngồi thật chắc cho an toàn, vừa có một chút ích kỷ nhỏ xíu là muốn cảm nhận em ở ngay phía sau mình.",
-      "Cảm ơn em vì đã khiến một đoạn đường quen thuộc ở Biên Hòa hôm đó trở thành một chuyến xe mà anh chỉ muốn chạy thật chậm.",
-    ],
-    quote: "Đường về nhà hôm ấy chẳng xa, chỉ là ở cạnh em nên thời gian trôi nhanh quá.",
-    signature: "Tài xế riêng luôn sẵn sàng chở em đi chơi",
-    // image: "/images/memory-3.jpg",
+    orbLabel: "03 • 13/12 King BBQ",
+    dateTag: "Chủ Nhật 13/12",
+    title: "Hủy sân cầu lông để đi 'mãn nguyện'",
+    coverImage: "/images/date-kingbbq-selfie.jpg",
+    slides: [
+      {
+        image: "/images/date-kingbbq-table.jpg",
+        imageCaption: "King BBQ Vincom Biên Hòa 😋",
+        sticker: "/stickers/sticker-camera-cat.png",
+        text: "Hôm 13/12 ban đầu tui tính rủ bà đi đánh cầu lông đó chứ 🥸. Mà nghĩ lại bà đi làm đã mệt rồi còn bắt chạy sân cầu nữa thì đuối lắm, nên tui dẹp kế hoạch đặt sân luôn — chỉ muốn người đẹp được đi chơi thật vui và ăn ngon thôi 😋.",
+        nextButtonText: "Bí mật nhỏ của tui nè 😳 →"
+      },
+      {
+        image: "/images/date-kingbbq-selfie.jpg",
+        imageCaption: "Lần đầu rủ được người khác giới đi riêng 🤡",
+        sticker: "/stickers/sticker-heart-cat.png",
+        text: "Thú thật với bà một bí mật nè: đó là lần đầu tiên tui rủ được một bạn khác giới đi chơi riêng luôn đó 😳. Trước giờ toàn đi với mấy đứa đực rựa chán phèo à 🤡.",
+        nextButtonText: "Coi Locket 5 sao của bà nè →"
+      },
+      {
+        image: "/images/date-kingbbq-locket.jpg",
+        imageCaption: "Caption: 'Mãn nguyện rồi :))' & Kitty 5 sao",
+        sticker: "/stickers/sticker-bouquet-cat.png",
+        text: "Thấy bà ngồi ăn King BBQ chụp Locket ghi 'Mãn nguyện rồi :))' rồi chấm bó hoa Hello Kitty 5 sao, cảm giác được chăm sóc người mình thích hôm đó tự nhiên làm tui thấy mình thành công hơn bao người ngoài kia luôn 🫶.",
+        highlight: "Được bảo vệ và chăm sóc người mình thích là cảm giác đặc biệt nhất.",
+        nextButtonText: "Mở khóa mảnh số 4 →"
+      }
+    ]
   },
   {
     id: 4,
-    orbLabel: "04 • Giáng Sinh",
-    chapter: "Ngôi sao cuối cùng",
-    title: "Điều Ước Đêm Giáng Sinh",
-    subtitle: "Chúc em luôn rạng rỡ, và cho anh cơ hội đi cùng em thêm nhiều mùa nữa",
-    paragraphs: [
-      "Bước sang mùa Giáng Sinh này, anh chúc Nguyễn Mỹ Phương lúc nào cũng thật khỏe mạnh, bình an, gặp nhiều niềm vui và luôn giữ mãi nét đáng yêu khiến người khác nhìn là thương như bây giờ.",
-      "Anh không hứa sẽ mang lại cho em cả thế giới lộng lẫy ngoài kia, nhưng anh hứa sẽ luôn chân thành, luôn lắng nghe và sẵn sàng xuất hiện bất cứ khi nào em cần một người đi ăn ngon, xem một bộ phim hay, hay đơn giản là chở em dạo phố hóng gió.",
-      "Mong rằng sau Giáng Sinh này, tụi mình sẽ còn có thêm thật nhiều buổi hẹn nữa, để vũ trụ này không chỉ dừng lại ở 4 ngôi sao kỷ niệm mà sẽ đầy ắp những câu chuyện của riêng hai đứa mình.",
-    ],
-    quote: "Giáng Sinh an lành nhé, người đẹp của anh. ❤️",
-    signature: "Chân thành, Khôi",
-    // image: "/images/memory-4.jpg",
+    orbLabel: "04 • Rạp phim & Khăn giấy",
+    dateTag: "Nhà Tù Hạnh Phúc",
+    title: "Cái nắm tay & câu chuyện tờ khăn giấy",
+    coverImage: "/images/date-cinema-mirror.jpg",
+    slides: [
+      {
+        image: "/images/date-cinema-movie.jpg",
+        imageCaption: "Nhà Tù Hạnh Phúc • Tay bà vừa ấm vừa mềm 🫣",
+        sticker: "/stickers/sticker-heart-cat.png",
+        text: "Ăn xong tụi mình qua rạp coi Nhà Tù Hạnh Phúc. Phim công nhận hay, nhưng lúc được nắm tay bà trong rạp — bàn tay vừa ấm vừa mềm — thú thật đầu tui trống rỗng mất mấy nhịp, quên luôn cả đoạn phim lúc đó 🫣.",
+        nextButtonText: "Khúc tui nhớ nhất trong rạp →"
+      },
+      {
+        image: "/images/date-cinema-mirror.jpg",
+        imageCaption: "Chuyện tờ khăn giấy chuẩn bị sẵn 😮‍💨",
+        sticker: "/stickers/sticker-envelope-cat.png",
+        text: "Khúc tui nhớ nhất là lúc thấy bà rơi lệ. Lòng tui lúc đó nhói lắm, muốn tự tay lau nước mắt cho bà liền, mà ngặt nỗi tay ăn nướng xong chưa kịp rửa nên hem dám chạm lên mặt bà 😅. Tui chỉ dám đưa khăn giấy chuẩn bị sẵn, rồi cầm lại giấy bà lau cất tới lúc về mới vứt — chứ vứt lại rạp tội mấy cô chú dọn dẹp lắm, tui cũng đi làm nên hiểu cực kỳ 😮‍💨.",
+        highlight: "Phim hay tới đâu cũng chưa bằng sự quan tâm tui muốn dành cho bà.",
+        nextButtonText: "Tới đoạn đường chở bà về →"
+      },
+      {
+        image: "/images/gift-khoi-holding.jpg",
+        imageCaption: "Cứ ôm tui kẻo ngã nha 🫢💗",
+        sticker: "/stickers/sticker-heart-cat.png",
+        text: "Lúc chở bà về, kể nhau nghe mấy chuyện vu vơ thôi mà vui ghê. Cái câu 'ôm tui kẻo ngã' nói cho có lý do an toàn vậy thôi chứ thật ra tại tui muốn được ôm người đẹp thêm xíu đó 🫢💗.",
+        nextButtonText: "Mở khóa mảnh số 5 →"
+      }
+    ]
   },
+  {
+    id: 5,
+    orbLabel: "05 • 15/12 & Điều để ý",
+    dateTag: "15 tháng 12",
+    title: "Pha 'scam' của Google Maps & góc bình yên",
+    coverImage: "/images/food-miquang-locket.jpg",
+    slides: [
+      {
+        image: "/images/food-miquang-locket.jpg",
+        imageCaption: "Vẫn được bà chấm 5 sao 'Tuyệt vời' 😋",
+        sticker: "/stickers/sticker-flower-cat.png",
+        text: "Tới hôm 15/12 mua đồ ăn cho bà ở quán mà bị Google Maps nó 'scam' chỉ đi lòng vòng mất quá trời thời gian 🤡. May là bà vẫn khen ngon, mỗi tội phải tự bóc vỏ tôm... tui xin lũi người đẹp vì những sự bất tiện này nha 😅, lần sau tui rút kinh nghiệm kiếm chỗ ngon hơn bù lại!",
+        nextButtonText: "Mấy điều nhỏ xíu tui hay để ý →"
+      },
+      {
+        image: "/images/gift-kitty-locket.jpg",
+        imageCaption: "Hiểu bà qua từng điều nhỏ xíu 🥸",
+        sticker: "/stickers/sticker-bouquet-cat.png",
+        text: "Tui biết bà ít khi tự nói ra mình muốn gì hay đang buồn chuyện gì, nên tui hay âm thầm để ý mấy bài bà đăng lại trên TikTok hay story Facebook để hiểu bà hơn một chút 🥸.",
+        nextButtonText: "Gửi những lúc bà mệt →"
+      },
+      {
+        image: "/images/phuong-lake-sunset.jpg",
+        imageCaption: "Đừng gồng một mình nhé 💗",
+        sticker: "/stickers/sticker-envelope-cat.png",
+        text: "Nên mấy lúc bà thấy mệt, tự ti hay tụt mood thì cứ quăng qua tui nghe, đừng gồng một mình. Dù đôi lúc bà có hơi lạnh nhạt một chút, ngọn lửa tui dành cho bà vẫn chưa hề phai đâu 💗.",
+        highlight: "Ngoài kia bà mạnh mẽ đủ rồi. Lúc nào mệt cứ ở đây, tui không đánh giá cũng không bỏ đi đâu.",
+        nextButtonText: "Mở khóa mảnh cuối cùng →"
+      }
+    ]
+  },
+  {
+    id: 6,
+    orbLabel: "06 • Noel 25/12",
+    dateTag: "25 tháng 12, 2026",
+    title: "Chân tình vụng về & quyền chọn ở bà",
+    coverImage: "/images/phuong-graduation.jpg",
+    slides: [
+      {
+        image: "/images/phuong-window-calm.jpg",
+        imageCaption: "Hơi vụng về nhưng 100% thật lòng 🤡😅",
+        sticker: "/stickers/sticker-heart-cat.png",
+        text: "Tính ra từ hôm 13/12 tới giờ tụi mình mới nhắn tin qua lại thôi mà tui đã thổ lộ tình cảm rồi, công nhận tui cũng nhanh thật chứ 🤡😅. Nhưng tui muốn bà biết là tuy tui hơi vụng về, mọi thứ tui trao cho người đẹp đều là chân tình thật lòng, không dối trá màu mè.",
+        nextButtonText: "Lời chúc thực tế nhất nè →"
+      },
+      {
+        image: "/images/phuong-graduation.jpg",
+        imageCaption: "Chúc Nguyễn Mỹ Phương giàu to 2026 💸💗",
+        sticker: "/stickers/sticker-bouquet-cat.png",
+        text: "Giáng Sinh 2026 chúc Nguyễn Mỹ Phương luôn giữ được cá tính riêng, bớt tự ti lại, lúc nào cũng vui vẻ bình an — và kiếm thật nhiều tiền để thích món gì màu hồng là mua luôn không cần nhìn giá 💗🫶.",
+        nextButtonText: "Lời cuối cho hôm nay 25/12 →"
+      },
+      {
+        image: "/images/gift-kitty-bike.jpg",
+        imageCaption: "Chúc tụi mình có buổi 25/12 thật vui 🫶",
+        sticker: "/stickers/sticker-bouquet-cat.png",
+        text: "Hy vọng buổi đi chơi hôm nay 25/12/2026 sẽ giúp tui có thêm nhiều khoảnh khắc ở bên và chăm sóc bà theo cách riêng của tui. Tui không ép buộc bà phải chọn hay trả lời vội gì đâu — xem xong bà cứ thoải mái kể cho tui nghe cảm nhận thật của bà nhé 🫶.",
+        highlight: "Cảm ơn bà vì những kỷ niệm thật đẹp này. Quyền lựa chọn luôn ở bà.",
+        nextButtonText: "Mở bất ngờ cuối cùng 💗"
+      }
+    ]
+  }
 ];
+
+export const COMFORT_NOTES: string[] = [
+  "Bà mạnh mẽ quen rồi nên hay quên là mình cũng được phép mệt. Hôm nay nghỉ ngơi chút đi nha 🫶",
+  "Đừng tự so sánh mình với ai khác. Cá tính thẳng thắn và cái nét riêng của bà là thứ người khác muốn bắt chước cũng không được đâu 💗",
+  "Nếu hôm nay có ai làm bà tụt mood, kể tui nghe đi — tui đứng về phe bà vô điều kiện 🗿",
+  "Thở sâu một cái. Chuyện hôm nay tệ thì mai làm lại, còn bà vẫn luôn rất giỏi và rất xứng đáng được đối xử dịu dàng 😮‍💨",
+  "Đói thì đi ăn liền đi nha người đẹp, ăn no rồi mới có sức kiếm nhiều tiền mua đồ màu hồng chứ 😋",
+  "Có những lúc chẳng cần cố tỏ ra ổn đâu. Lúc nào muốn im lặng hoặc muốn than trời, cứ nhắn tui 🫣",
+  "Nhắc nhẹ: bữa 13/12 bà cười tươi lắm, nhớ giữ nụ cười đó nha 😳",
+  "Bà không cần phải vội vàng đưa ra quyết định gì cả. Tui vẫn ở đây, bình tĩnh và thật lòng 🫶"
+];
+
+export const WEALTH_TICKET = {
+  title: "Bùa Vía Giàu 2026",
+  subtitle: "Cấp riêng cho Nguyễn Mỹ Phương",
+  message: "Chúc bà năm 2026 tiền vô như nước, ví luôn dày, làm gì cũng hanh thông — thích món gì màu hồng là chốt đơn cái rụp không cần nhìn giá! 💗",
+  footer: "Có hiệu lực suốt 365 ngày • Ký tên: Khôi"
+};

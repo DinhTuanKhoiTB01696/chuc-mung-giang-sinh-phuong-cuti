@@ -1,19 +1,18 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { TREE_TOP_Y } from '../utils/particleShapes';
+import { TREE_TOP_Y } from './RealisticPinkTree';
 
-/** Radiant golden 5-point crystal star crowning the tree. */
-export default function TreeStarCrown({ visible }: { visible: boolean }) {
+/** Sculpted champagne-gold 3D faceted star crowning the pink atelier tree. */
+export default function TreeStarCrown() {
   const group = useRef<THREE.Group>(null);
-  const halo = useRef<THREE.Mesh>(null);
-  const scaleRef = useRef(0);
+  const ringRef = useRef<THREE.Mesh>(null);
 
   const starGeo = useMemo(() => {
     const shape = new THREE.Shape();
     const spikes = 5;
-    const outer = 0.42;
-    const inner = 0.18;
+    const outer = 0.44;
+    const inner = 0.175;
     for (let i = 0; i < spikes * 2; i++) {
       const r = i % 2 === 0 ? outer : inner;
       const a = (i / (spikes * 2)) * Math.PI * 2 + Math.PI / 2;
@@ -26,9 +25,9 @@ export default function TreeStarCrown({ visible }: { visible: boolean }) {
     const g = new THREE.ExtrudeGeometry(shape, {
       depth: 0.08,
       bevelEnabled: true,
-      bevelThickness: 0.07,
+      bevelThickness: 0.085,
       bevelSize: 0.05,
-      bevelSegments: 2,
+      bevelSegments: 3,
     });
     g.center();
     return g;
@@ -39,9 +38,10 @@ export default function TreeStarCrown({ visible }: { visible: boolean }) {
     c.width = c.height = 128;
     const ctx = c.getContext('2d')!;
     const grd = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grd.addColorStop(0, 'rgba(255,240,200,1)');
-    grd.addColorStop(0.25, 'rgba(255,215,130,0.55)');
-    grd.addColorStop(1, 'rgba(255,215,130,0)');
+    grd.addColorStop(0, 'rgba(255,244,224,1)');
+    grd.addColorStop(0.28, 'rgba(247,213,148,0.52)');
+    grd.addColorStop(0.6, 'rgba(255,172,208,0.18)');
+    grd.addColorStop(1, 'rgba(247,213,148,0)');
     ctx.fillStyle = grd;
     ctx.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c);
@@ -52,45 +52,42 @@ export default function TreeStarCrown({ visible }: { visible: boolean }) {
   useFrame((state, delta) => {
     const g = group.current;
     if (!g) return;
-    scaleRef.current = THREE.MathUtils.damp(scaleRef.current, visible ? 1 : 0, 3, delta);
     const t = state.clock.elapsedTime;
-    const s = scaleRef.current * (1 + Math.sin(t * 2.2) * 0.05);
-    g.scale.setScalar(Math.max(s, 0.0001));
-    g.visible = scaleRef.current > 0.01;
-    g.rotation.y += delta * 0.9;
-    g.position.y = TREE_TOP_Y + 0.35 + Math.sin(t * 1.3) * 0.06;
-    if (halo.current) {
-      const m = halo.current.material as THREE.MeshBasicMaterial;
-      m.opacity = 0.75 + Math.sin(t * 3) * 0.2;
-      halo.current.rotation.z = t * 0.2;
+    const pulse = 1 + Math.sin(t * 2.1) * 0.04;
+    g.scale.setScalar(pulse);
+    g.rotation.y += delta * 0.72;
+    g.position.y = TREE_TOP_Y + 0.34 + Math.sin(t * 1.4) * 0.045;
+    if (ringRef.current) {
+      ringRef.current.rotation.z = t * 0.25;
+      ringRef.current.rotation.x = Math.sin(t * 0.6) * 0.22;
     }
   });
 
   return (
-    <group ref={group} position={[0, TREE_TOP_Y + 0.35, 0]}>
+    <group ref={group} position={[0, TREE_TOP_Y + 0.34, 0]}>
       <mesh geometry={starGeo}>
-        <meshStandardMaterial
-          color="#ffd782"
-          emissive="#ffb347"
-          emissiveIntensity={2.4}
-          metalness={0.6}
-          roughness={0.25}
+        <meshPhysicalMaterial
+          color="#f7d698"
+          emissive="#f4c472"
+          emissiveIntensity={1.45}
+          metalness={0.85}
+          roughness={0.14}
+          clearcoat={1}
           toneMapped={false}
         />
       </mesh>
       <mesh>
-        <octahedronGeometry args={[0.14, 0]} />
-        <meshBasicMaterial color="#fff6e5" toneMapped={false} />
+        <octahedronGeometry args={[0.13, 0]} />
+        <meshBasicMaterial color="#fff7ec" toneMapped={false} />
       </mesh>
-      {/* billboard glow halo (faces camera via sprite) */}
-      <sprite scale={[2.4, 2.4, 1]}>
-        <spriteMaterial map={haloTex} transparent depthWrite={false} blending={THREE.AdditiveBlending} opacity={0.9} />
+      <sprite scale={[2.25, 2.25, 1]}>
+        <spriteMaterial map={haloTex} transparent depthWrite={false} blending={THREE.AdditiveBlending} opacity={0.88} />
       </sprite>
-      <mesh ref={halo}>
-        <ringGeometry args={[0.55, 0.58, 64]} />
-        <meshBasicMaterial color="#ffd782" transparent opacity={0.8} side={THREE.DoubleSide} toneMapped={false} />
+      <mesh ref={ringRef}>
+        <ringGeometry args={[0.56, 0.585, 64]} />
+        <meshBasicMaterial color="#f7d698" transparent opacity={0.62} side={THREE.DoubleSide} toneMapped={false} />
       </mesh>
-      <pointLight color="#ffd782" intensity={6} distance={6} decay={2} />
+      <pointLight color="#f7d698" intensity={5.2} distance={7} decay={2} />
     </group>
   );
 }

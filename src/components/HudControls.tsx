@@ -1,91 +1,210 @@
-import { motion, AnimatePresence } from 'framer-motion';
-import { Volume2, VolumeX, Mail } from 'lucide-react';
-import { SITE_CONFIG, SHAPE_LABELS } from '../data/content';
-import type { ShapeName } from '../utils/particleShapes';
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { BookOpen, Camera, Check, Heart, Lock, Sparkles, Ticket, Volume2, VolumeX } from 'lucide-react';
+import { MEMORY_CHAPTERS, SITE_CONFIG } from '../data/content';
 
 interface Props {
   visible: boolean;
-  shape: ShapeName;
-  onShape: (s: ShapeName) => void;
-  readCount: number;
-  total: number;
+  unlockedUpTo: number;
+  completedIds: Set<number>;
   muted: boolean;
   onToggleMute: () => void;
-  onReadLetters: () => void;
+  onCleanView: () => void;
+  onOpenComfort: () => void;
+  onOpenWealth: () => void;
+  onSelectChapter: (chapterId: number) => void;
+  onOpenFinale: () => void;
 }
 
-const SHAPES: ShapeName[] = ['tree', 'heart', 'galaxy'];
+/**
+ * Minimalist Frosted Pink-Glass HUD:
+ * - Top-right: Mute/Unmute + Chụp màn hình (hides UI for 5s)
+ * - Bottom dock: Hộp khi bà mệt | Vía Giàu 2026 | Mảnh ký ức (X/6)
+ *   (Strictly enforces sequential unlock — locked chapters cannot be skipped to!)
+ */
+export default function HudControls({
+  visible,
+  unlockedUpTo,
+  completedIds,
+  muted,
+  onToggleMute,
+  onCleanView,
+  onOpenComfort,
+  onOpenWealth,
+  onSelectChapter,
+  onOpenFinale,
+}: Props) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const allCompleted = completedIds.size >= MEMORY_CHAPTERS.length;
 
-/** Minimal floating header + glass dock. */
-export default function HudControls({ visible, shape, onShape, readCount, total, muted, onToggleMute, onReadLetters }: Props) {
   return (
     <AnimatePresence>
       {visible && (
         <>
+          {/* Top bar */}
           <motion.header
             key="hud-top"
-            initial={{ opacity: 0, y: -20 }}
+            initial={{ opacity: 0, y: -14 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.8, ease: [0.2, 0.7, 0.2, 1] }}
-            className="safe-top pointer-events-none fixed inset-x-0 top-0 z-30 flex items-start justify-between gap-3 px-4 sm:px-6"
+            exit={{ opacity: 0, y: -14 }}
+            transition={{ duration: 0.4 }}
+            className="safe-top pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between px-4 sm:px-6"
           >
-            <div className="glass pointer-events-auto rounded-2xl px-4 py-2.5">
-              <p className="font-display text-[15px] italic leading-tight text-amber-50 glow-text sm:text-lg">
-                {SITE_CONFIG.headerGreeting}
-              </p>
-              <div className="mt-1.5 flex items-center gap-2">
-                <div className="flex gap-1">
-                  {Array.from({ length: total }, (_, i) => (
-                    <span
-                      key={i}
-                      className={`h-1.5 w-4 rounded-full transition-all duration-700 ${i < readCount ? 'bg-gradient-to-r from-amber-200 to-rose-300 shadow-[0_0_8px_rgba(255,215,130,0.9)]' : 'bg-white/15'}`}
-                    />
-                  ))}
-                </div>
-                <span className="text-[11px] font-light text-amber-50/70">
-                  Đã mở {readCount}/{total} ngôi sao
-                </span>
+            <div className="pink-glass pointer-events-auto flex items-center gap-2 rounded-full px-3.5 py-2">
+              <span className="h-2 w-2 rounded-full bg-blush-300 shadow-[0_0_10px_#ff9ec2]" />
+              <div className="leading-none">
+                <p className="font-display text-xs font-semibold text-blush-50 sm:text-sm">
+                  {SITE_CONFIG.recipientName}
+                </p>
+                <p className="mt-0.5 text-[10px] tracking-[0.16em] text-champagne/80">{SITE_CONFIG.introEyebrow}</p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onToggleMute}
-              aria-label={muted ? 'Bật nhạc' : 'Tắt nhạc'}
-              className="glass pointer-events-auto grid h-11 w-11 shrink-0 place-items-center rounded-full text-amber-50/90 transition hover:text-amber-50"
-            >
-              {muted ? <VolumeX className="h-[18px] w-[18px]" /> : <Volume2 className="h-[18px] w-[18px]" />}
-            </button>
+
+            <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onCleanView}
+                title="Chụp màn hình (ẩn giao diện 5s)"
+                aria-label="Chụp màn hình"
+                className="pink-glass flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-blush-50/90 transition hover:border-blush-200/50 hover:text-white active:scale-95"
+              >
+                <Camera className="h-4 w-4 text-blush-200" strokeWidth={1.6} />
+                <span className="hidden sm:inline">Chụp màn hình</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleMute}
+                title={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+                aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+                className="pink-glass flex h-9 w-9 items-center justify-center rounded-full text-blush-50/90 transition hover:border-blush-200/50 hover:text-white active:scale-95"
+              >
+                {muted ? (
+                  <VolumeX className="h-4 w-4 text-blush-300/80" strokeWidth={1.6} />
+                ) : (
+                  <Volume2 className="h-4 w-4 text-champagne" strokeWidth={1.6} />
+                )}
+              </button>
+            </div>
           </motion.header>
 
+          {/* Sequential Chapters Popover (no skip-ahead!) */}
+          <AnimatePresence>
+            {drawerOpen && (
+              <motion.div
+                key="chapter-drawer"
+                initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 14, scale: 0.96 }}
+                transition={{ duration: 0.24 }}
+                className="fixed inset-x-0 bottom-24 z-30 flex justify-center px-4"
+              >
+                <div className="pink-glass-strong w-full max-w-md rounded-3xl p-4">
+                  <div className="mb-3 flex items-center justify-between px-1">
+                    <p className="text-xs font-semibold tracking-wide text-blush-100">
+                      Hành trình 6 mảnh ký ức ({completedIds.size}/{MEMORY_CHAPTERS.length})
+                    </p>
+                    <span className="text-[11px] text-champagne/80">Mở lần lượt 1 → 6</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {MEMORY_CHAPTERS.map((ch) => {
+                      const unlocked = ch.id <= unlockedUpTo;
+                      const done = completedIds.has(ch.id);
+                      const current = ch.id === unlockedUpTo && !done;
+                      return (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          onClick={() => {
+                            if (unlocked) setDrawerOpen(false);
+                            onSelectChapter(ch.id);
+                          }}
+                          className={`flex items-center gap-2 rounded-2xl border px-3 py-2.5 text-left text-xs transition ${
+                            !unlocked
+                              ? 'border-white/10 bg-white/[0.03] text-blush-100/40'
+                              : current
+                                ? 'border-champagne/60 bg-gradient-to-r from-blush-400/25 to-champagne/20 text-white shadow-[0_0_16px_-4px_rgba(255,158,194,0.5)]'
+                                : 'border-blush-200/25 bg-white/[0.07] text-blush-50 hover:bg-white/[0.12]'
+                          }`}
+                        >
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/25">
+                            {!unlocked ? (
+                              <Lock className="h-3 w-3 opacity-65" strokeWidth={1.8} />
+                            ) : done ? (
+                              <Check className="h-3.5 w-3.5 text-champagne" strokeWidth={2.2} />
+                            ) : (
+                              <Sparkles className="h-3.5 w-3.5 text-blush-300" strokeWidth={1.8} />
+                            )}
+                          </span>
+                          <span className="truncate font-medium">{ch.orbLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {allCompleted && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        onOpenFinale();
+                      }}
+                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blush-400/80 to-[#e8a0b0]/85 py-2.5 text-xs font-semibold text-white transition hover:brightness-110"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      <span>Mở lại bất ngờ cuối cùng 💗</span>
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Bottom Frosted Pink-Glass Dock */}
           <motion.nav
-            key="hud-dock"
-            initial={{ opacity: 0, y: 30 }}
+            key="hud-bottom"
+            initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 30 }}
-            transition={{ duration: 0.8, ease: [0.2, 0.7, 0.2, 1], delay: 0.1 }}
+            exit={{ opacity: 0, y: 18 }}
+            transition={{ duration: 0.4 }}
+            aria-label="Thanh điều khiển chính"
             className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3"
           >
-            <div className="glass pointer-events-auto flex items-center gap-1 rounded-[22px] p-1.5">
-              {SHAPES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => onShape(s)}
-                  className={`dock-btn ${shape === s ? 'dock-btn--active' : ''}`}
-                  aria-pressed={shape === s}
-                >
-                  <span className="text-lg leading-none sm:text-base">{SHAPE_LABELS[s].emoji}</span>
-                  <span>{SHAPE_LABELS[s].label}</span>
-                </button>
-              ))}
-              <span className="mx-1 h-8 w-px bg-amber-200/20" />
-              <button type="button" onClick={onReadLetters} className="dock-btn relative">
-                <Mail className="h-[18px] w-[18px] text-rose-200" />
-                <span>Đọc thư</span>
-                {readCount < total && (
-                  <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-rose-400 shadow-[0_0_8px_#ff7aa8]" />
-                )}
+            <div className="pink-glass pointer-events-auto flex items-center gap-1 rounded-[24px] p-1.5 sm:gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onOpenComfort();
+                }}
+                className="dock-btn"
+              >
+                <Heart className="h-4 w-4 text-blush-300" strokeWidth={1.65} />
+                <span>Hộp khi bà mệt</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onOpenWealth();
+                }}
+                className="dock-btn"
+              >
+                <Ticket className="h-4 w-4 text-champagne" strokeWidth={1.65} />
+                <span>Vía Giàu 2026</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDrawerOpen((o) => !o)}
+                className={`dock-btn ${drawerOpen ? 'dock-btn--active' : ''}`}
+              >
+                <BookOpen className="h-4 w-4 text-blush-200" strokeWidth={1.65} />
+                <span>
+                  Mảnh ký ức ({completedIds.size}/{MEMORY_CHAPTERS.length})
+                </span>
               </button>
             </div>
           </motion.nav>
