@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BookOpen, Camera, Check, Heart, Lock, Sparkles, TreePine, Volume2, VolumeX } from 'lucide-react';
 import { MEMORY_CHAPTERS, SITE_CONFIG } from '../data/content';
+import { TRACK_LABEL } from '../utils/audioManager';
 import type { TreeShape } from './RealisticPinkTree';
 
 interface Props {
@@ -80,14 +81,19 @@ export default function HudControls({
               <button
                 type="button"
                 onClick={onToggleMute}
-                title={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-                aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-                className="pink-glass flex h-9 w-9 items-center justify-center rounded-full text-[#FCE7F3] transition hover:border-blush-200/60 hover:text-white active:scale-95"
+                title={muted ? `Bật âm thanh (${TRACK_LABEL})` : `Tắt âm thanh • ${TRACK_LABEL}`}
+                aria-label={muted ? 'Bật âm thanh' : `Đang phát ${TRACK_LABEL}`}
+                className="pink-glass flex h-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-[#FCE7F3] transition hover:border-blush-200/60 hover:text-white active:scale-95 sm:px-3"
               >
                 {muted ? (
-                  <VolumeX className="h-4 w-4 text-blush-300/85" strokeWidth={1.7} />
+                  <VolumeX className="h-4 w-4 shrink-0 text-blush-300/85" strokeWidth={1.7} />
                 ) : (
-                  <Volume2 className="h-4 w-4 text-champagne" strokeWidth={1.7} />
+                  <>
+                    <Volume2 className="h-4 w-4 shrink-0 text-champagne" strokeWidth={1.7} />
+                    <span className="hidden max-w-[195px] truncate text-[11px] font-medium text-[#FCE7F3]/90 md:inline">
+                      {TRACK_LABEL}
+                    </span>
+                  </>
                 )}
               </button>
             </div>

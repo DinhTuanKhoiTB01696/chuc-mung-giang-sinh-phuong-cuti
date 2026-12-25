@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, Heart, Sparkles, X } from 'lucide-react';
 import type { MemoryChapter } from '../data/content';
+import { switchToOutroMoment } from '../utils/audioManager';
 
 interface Props {
   chapter: MemoryChapter;
@@ -70,7 +71,11 @@ export default function LetterModal({ chapter, totalChapters, onClose, onComplet
   useEffect(() => {
     setSlideIdx(0);
     setDirection(1);
-  }, [chapter.id]);
+    // Automatically transition music into the heartfelt outro monologue when opening Chapter 6/6 (fires once)
+    if (chapter.id === totalChapters) {
+      switchToOutroMoment();
+    }
+  }, [chapter.id, totalChapters]);
 
   useEffect(() => {
     chapter.slides.forEach((s) => {

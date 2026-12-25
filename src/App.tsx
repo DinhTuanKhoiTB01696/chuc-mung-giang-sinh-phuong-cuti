@@ -9,7 +9,7 @@ import ComfortBoxModal from './components/ComfortBoxModal';
 import ChristmasPrayerModal from './components/ChristmasPrayerModal';
 import FinaleOverlay from './components/FinaleOverlay';
 import { MEMORY_CHAPTERS } from './data/content';
-import { audioManager } from './utils/audioManager';
+import { audioManager, switchToOutroMoment } from './utils/audioManager';
 
 /**
  * Luxury Pink Atelier 3D Christmas Tree & IG Flipbook for Nguyễn Mỹ Phương.
@@ -69,6 +69,7 @@ export default function App() {
       if (prev === nextShape) return prev;
       if (nextShape === 'heart') {
         setBurstKey((k) => k + 1);
+        switchToOutroMoment();
       }
       return nextShape;
     });
@@ -136,12 +137,14 @@ export default function App() {
   const handleAcceptAndMorphHeart = useCallback(() => {
     setShape('heart');
     setBurstKey((k) => k + 1);
+    switchToOutroMoment();
   }, []);
 
   const handleShowGlowingHeart = useCallback(() => {
     setShowFinale(false);
     setShape('heart');
     setBurstKey((k) => k + 1);
+    switchToOutroMoment();
     handleCleanView(6);
   }, [handleCleanView]);
 

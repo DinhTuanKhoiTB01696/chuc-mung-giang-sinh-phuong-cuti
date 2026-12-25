@@ -35,8 +35,12 @@ function useCoverTexture(url: string) {
           return;
         }
         tex.colorSpace = THREE.SRGBColorSpace;
-        tex.minFilter = THREE.LinearFilter;
+        tex.wrapS = THREE.ClampToEdgeWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
         tex.magFilter = THREE.LinearFilter;
+        tex.anisotropy = 4;
         const img = tex.image as HTMLImageElement | undefined;
         if (img && img.width && img.height) {
           const aspect = img.width / img.height;
@@ -227,22 +231,50 @@ function HangingPolaroid({
         )}
 
         {/* Front face: Dark wine mystery cover (#351d2b) before reading -> Crisp photo (#dfd4d8) after completing */}
-        <mesh position={[0, 0.085, 0.018]}>
+        <mesh position={[0, 0.085, 0.02]}>
           <planeGeometry args={[0.72, 0.72]} />
           {showRealPhoto ? (
-            <meshBasicMaterial map={photoTex} color="#dfd4d8" toneMapped />
+            <meshBasicMaterial
+              key={`pol-f-${photoTex.uuid}`}
+              map={photoTex}
+              color="#dfd4d8"
+              toneMapped
+              onUpdate={(m) => {
+                m.needsUpdate = true;
+              }}
+            />
           ) : (
-            <meshBasicMaterial map={mysteryTex} color={isCurrent ? '#663a52' : '#522f43'} toneMapped />
+            <meshBasicMaterial
+              key={isCurrent ? 'pol-f-mystery-cur' : 'pol-f-mystery-lock'}
+              map={mysteryTex}
+              color={isCurrent ? '#663a52' : '#522f43'}
+              toneMapped
+              onUpdate={(m) => {
+                m.needsUpdate = true;
+              }}
+            />
           )}
         </mesh>
 
         {/* Back face matching front state */}
-        <mesh position={[0, 0.085, -0.018]} rotation={[0, Math.PI, 0]}>
+        <mesh position={[0, 0.085, -0.02]} rotation={[0, Math.PI, 0]}>
           <planeGeometry args={[0.72, 0.72]} />
           {showRealPhoto ? (
-            <meshBasicMaterial map={photoTex} color="#d2c4ca" toneMapped />
+            <meshBasicMaterial
+              key={`pol-b-${photoTex.uuid}`}
+              map={photoTex}
+              color="#d2c4ca"
+              toneMapped
+              onUpdate={(m) => {
+                m.needsUpdate = true;
+              }}
+            />
           ) : (
-            <meshBasicMaterial color="#351d2b" toneMapped />
+            <meshBasicMaterial
+              key="pol-b-mystery"
+              color="#351d2b"
+              toneMapped
+            />
           )}
         </mesh>
 
