@@ -5,8 +5,11 @@
 :root {
   --plum: #0b0610;
   --obsidian: #040308;
-  --cream: #faf3f0;
-  --espresso: #2b1e21;
+  --paper-top: #fff9f5;
+  --paper-bottom: #fff2f6;
+  --ink: #3b1e2a;
+  --ink-heading: #831843;
+  --ink-muted: #6b4756;
   --champagne: #f5d293;
   --rosegold: #e8a0b0;
   --blush: #ff9ec2;
@@ -19,7 +22,7 @@ body,
   margin: 0;
   overflow: hidden;
   background: radial-gradient(ellipse at 50% 35%, #170a1f 0%, #0b0610 52%, #040308 100%);
-  color: #fff3f6;
+  color: #fce7f3;
   font-family: 'Be Vietnam Pro', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -32,21 +35,21 @@ button {
 }
 
 @layer components {
-  /* Luxury frosted pink-glass dock & HUD */
+  /* Luxury frosted pink-glass HUD (only for dark-background HUD controls, NEVER behind dark text) */
   .pink-glass {
-    border: 1px solid rgba(245, 200, 214, 0.24);
-    background: linear-gradient(145deg, rgba(36, 18, 38, 0.62), rgba(16, 8, 22, 0.72));
+    border: 1px solid rgba(245, 200, 214, 0.28);
+    background: linear-gradient(145deg, rgba(36, 18, 38, 0.72), rgba(16, 8, 22, 0.8));
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     box-shadow:
-      0 1px 0 0 rgba(255, 232, 240, 0.1) inset,
+      0 1px 0 0 rgba(255, 232, 240, 0.12) inset,
       0 12px 36px -10px rgba(0, 0, 0, 0.7),
       0 0 28px -8px rgba(244, 152, 186, 0.25);
   }
 
   .pink-glass-strong {
-    border: 1px solid rgba(245, 204, 218, 0.28);
-    background: linear-gradient(155deg, rgba(34, 16, 36, 0.88), rgba(14, 7, 20, 0.92));
+    border: 1px solid rgba(245, 204, 218, 0.3);
+    background: linear-gradient(155deg, rgba(34, 16, 36, 0.92), rgba(14, 7, 20, 0.95));
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
     box-shadow:
@@ -55,39 +58,62 @@ button {
       0 0 50px -12px rgba(232, 160, 176, 0.3);
   }
 
-  /* Fine-art cream-blush stationery card */
+  /* 100% OPAQUE Fine-Art Warm Cream-Blush Stationery Paper (#FFF9F5 -> #FFF2F6) */
   .stationery-paper {
-    background: linear-gradient(165deg, #fcf7f5 0%, #faf3f0 58%, #f6eae6 100%);
-    color: #2b1e21;
+    background-color: #fff9f5;
+    background-image: linear-gradient(160deg, #fff9f5 0%, #fff2f6 100%);
+    color: #3b1e2a;
+    border: 1px solid rgba(218, 165, 185, 0.55);
     box-shadow:
-      0 1px 0 0 rgba(255, 255, 255, 0.85) inset,
-      0 26px 70px -14px rgba(4, 2, 8, 0.82),
-      0 0 0 1px rgba(232, 160, 176, 0.35);
+      0 1px 0 0 #ffffff inset,
+      0 28px 72px -14px rgba(4, 2, 8, 0.85),
+      0 0 40px -12px rgba(255, 182, 212, 0.25);
   }
 
-  /* Pastel pink marker highlighter stroke */
-  .pink-highlight {
-    background: linear-gradient(
-      104deg,
-      rgba(255, 182, 212, 0) 0.9%,
-      rgba(255, 182, 212, 0.55) 2.4%,
-      rgba(255, 198, 222, 0.48) 5.8%,
-      rgba(255, 182, 212, 0.52) 93%,
-      rgba(255, 196, 220, 0.65) 96%,
-      rgba(255, 182, 212, 0) 98%
-    );
+  /* Real Lined Stationery Letter Page (right page of memory book) */
+  .letter-ruled-page {
+    background-color: #fff9f5;
+    background-image:
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 29px,
+        rgba(219, 148, 175, 0.16) 29px,
+        rgba(219, 148, 175, 0.16) 30px
+      ),
+      linear-gradient(160deg, #fff9f5 0%, #fff2f6 100%);
+    color: #3b1e2a;
+    box-shadow: inset 0 14px 20px -16px rgba(110, 45, 70, 0.16);
+  }
+
+  @media (min-width: 768px) {
+    .letter-ruled-page {
+      box-shadow: inset 18px 0 24px -18px rgba(110, 45, 70, 0.16);
+    }
+  }
+
+  /* Fine rose-gold inner frame inside stationery cards */
+  .stationery-inner-frame {
+    border: 1px solid rgba(218, 165, 185, 0.45);
+  }
+
+  /* Selective pastel pink highlighter stroke for 1-2 key phrases only */
+  .marker-pink {
+    background: linear-gradient(180deg, transparent 52%, #ffd6e7 52%, #ffd6e7 92%, transparent 92%);
+    color: #6d1036;
+    font-weight: 600;
+    padding: 0 0.15em;
+    border-radius: 0.18em;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
-    padding: 0.12em 0.34em;
-    border-radius: 0.35em;
   }
 
   /* 3D Polaroid floating tag */
   .polaroid-pill {
     @apply flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium tracking-wide transition-all duration-300 sm:text-xs;
-    border: 1px solid rgba(250, 214, 226, 0.42);
-    background: rgba(18, 9, 24, 0.72);
-    color: #fff2f6;
+    border: 1px solid rgba(250, 214, 226, 0.45);
+    background: rgba(18, 9, 24, 0.78);
+    color: #fce7f3;
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     box-shadow: 0 4px 18px -4px rgba(244, 152, 186, 0.45);
@@ -95,44 +121,45 @@ button {
   }
 
   .polaroid-pill:hover {
-    border-color: rgba(255, 218, 165, 0.75);
-    background: rgba(34, 15, 38, 0.86);
+    border-color: rgba(255, 218, 165, 0.78);
+    background: rgba(34, 15, 38, 0.9);
     box-shadow: 0 4px 24px -2px rgba(245, 210, 147, 0.65);
   }
 
   .polaroid-pill--current {
-    border-color: rgba(245, 210, 147, 0.75);
-    background: linear-gradient(95deg, rgba(244, 114, 162, 0.35), rgba(245, 210, 147, 0.28));
-    box-shadow: 0 0 24px -2px rgba(255, 158, 194, 0.7);
+    border-color: rgba(245, 210, 147, 0.8);
+    background: linear-gradient(95deg, rgba(244, 114, 162, 0.42), rgba(245, 210, 147, 0.32));
+    color: #fff8fb;
+    box-shadow: 0 0 24px -2px rgba(255, 158, 194, 0.72);
   }
 
   .polaroid-pill--done {
-    border-color: rgba(232, 160, 176, 0.55);
-    background: linear-gradient(95deg, rgba(232, 160, 176, 0.25), rgba(32, 16, 36, 0.78));
+    border-color: rgba(232, 160, 176, 0.6);
+    background: linear-gradient(95deg, rgba(232, 160, 176, 0.28), rgba(32, 16, 36, 0.82));
   }
 
   .polaroid-pill--locked {
-    border-color: rgba(255, 224, 234, 0.16);
-    background: rgba(12, 7, 16, 0.62);
-    color: rgba(255, 230, 238, 0.52);
+    border-color: rgba(255, 224, 234, 0.2);
+    background: rgba(12, 7, 16, 0.72);
+    color: rgba(252, 231, 243, 0.6);
     box-shadow: none;
   }
 
   .dock-btn {
-    @apply flex items-center justify-center gap-1.5 rounded-2xl px-3 py-2 text-[11px] font-medium text-blush-50/85 transition-all duration-300 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-xs;
+    @apply flex items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2 text-[11px] font-medium text-[#FCE7F3]/90 transition-all duration-300 sm:gap-2 sm:px-3.5 sm:py-2.5 sm:text-xs;
   }
 
   .dock-btn:hover {
-    background: rgba(255, 199, 220, 0.14);
-    color: #fff5f8;
+    background: rgba(255, 199, 220, 0.15);
+    color: #ffffff;
   }
 
   .dock-btn--active {
-    background: linear-gradient(135deg, rgba(244, 114, 162, 0.28), rgba(245, 210, 147, 0.18));
-    color: #fff5f8;
+    background: linear-gradient(135deg, rgba(244, 114, 162, 0.34), rgba(245, 210, 147, 0.22));
+    color: #ffffff;
     box-shadow:
-      0 0 0 1px rgba(255, 199, 220, 0.38) inset,
-      0 0 20px -4px rgba(244, 114, 162, 0.55);
+      0 0 0 1px rgba(255, 199, 220, 0.42) inset,
+      0 0 20px -4px rgba(244, 114, 162, 0.58);
   }
 }
 
@@ -196,16 +223,10 @@ button {
   animation: pulse-ring 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
 }
 
-/* Subtle paper grain overlay */
-.paper-grain {
-  background-image: radial-gradient(rgba(43, 30, 33, 0.035) 1px, transparent 0);
-  background-size: 16px 16px;
-}
-
 /* Thin rose-gold scrollbar */
 .atelier-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(232, 160, 176, 0.45) transparent;
+  scrollbar-color: rgba(218, 165, 185, 0.6) transparent;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }

@@ -1,8 +1,8 @@
 /**
- * Audio manager
- * - Tries to loop `/music/bgm.mp3` at a soft volume.
- * - If the file is missing / fails, falls back to a Web Audio "music box"
- *   playing a dreamy rendition of "We Wish You a Merry Christmas" + "Silent Night".
+ * Chill Lo-fi Electric Piano / Rhodes Christmas Audio Manager
+ * - Prioritizes looping `/music/bgm.mp3` if provided (e.g., V - Christmas Tree / EXO - First Snow / Sia - Snowman).
+ * - Falls back gracefully to a warm, slow indie-chill Lo-fi Rhodes progression
+ *   rich in maj7 / maj9 / m9 chords, soft tremolo, gentle reverb, and subtle warm vinyl atmosphere.
  * - Never throws: every browser API call is guarded.
  */
 
@@ -11,89 +11,127 @@ type Listener = (muted: boolean) => void;
 
 const BGM_URL = '/music/bgm.mp3';
 const FILE_VOLUME = 0.45;
-const SYNTH_VOLUME = 0.32;
+const SYNTH_VOLUME = 0.34;
 
-/* ---------- Score ----------------------------------------------------- */
-// [midi, beats]. 0 = rest.
-const WE_WISH: [number, number][] = [
-  [62, 1],
-  [67, 1], [67, 0.5], [69, 0.5], [67, 0.5], [66, 0.5],
-  [64, 1], [64, 1], [64, 1],
-  [69, 1], [69, 0.5], [71, 0.5], [69, 0.5], [67, 0.5],
-  [66, 1], [62, 1], [62, 1],
-  [71, 1], [71, 0.5], [72, 0.5], [71, 0.5], [69, 0.5],
-  [67, 1], [64, 1], [62, 0.5], [62, 0.5],
-  [64, 1], [69, 1], [66, 1],
-  [67, 3],
-];
-// chords per 3-beat bar, starting after the 1-beat pickup
-const WE_WISH_CHORDS = ['G', 'C', 'A7', 'D', 'B7', 'Em', 'CD7', 'G'];
-
-const SILENT_NIGHT: [number, number][] = [
-  [62, 1.5], [64, 0.5], [62, 1], [59, 3],
-  [62, 1.5], [64, 0.5], [62, 1], [59, 3],
-  [69, 2], [69, 1], [66, 3],
-  [67, 2], [67, 1], [62, 3],
-  [64, 2], [64, 1], [67, 1.5], [66, 0.5], [64, 1], [62, 1.5], [64, 0.5], [62, 1], [59, 3],
-  [64, 2], [64, 1], [67, 1.5], [66, 0.5], [64, 1], [62, 1.5], [64, 0.5], [62, 1], [59, 3],
-  [69, 2], [69, 1], [72, 1.5], [69, 0.5], [66, 1], [67, 3], [71, 3],
-  [67, 1.5], [62, 0.5], [59, 1], [62, 1.5], [60, 0.5], [57, 1], [55, 6],
-];
-const SILENT_NIGHT_CHORDS = [
-  'G', 'G', 'G', 'G', 'D', 'D', 'G', 'G',
-  'C', 'C', 'G', 'G', 'C', 'C', 'G', 'G',
-  'D', 'D7', 'G', 'G', 'G', 'D7', 'G', 'G',
-];
-
-const CHORDS: Record<string, number[]> = {
-  G: [43, 55, 59, 62],
-  C: [36, 52, 55, 60],
-  D: [38, 54, 57, 62],
-  D7: [38, 54, 57, 60],
-  A7: [45, 55, 57, 61],
-  B7: [47, 54, 57, 63],
-  Em: [40, 55, 59, 64],
-};
-
-interface NoteEvent {
-  time: number;
-  midi: number;
-  dur: number;
-  kind: 'bell' | 'pad';
-  chord?: string;
+/* ---------- Lo-fi Rhodes Chord Progression (~70 BPM, 1 bar = 3.4s) ----- */
+// Warm winter jazz/indie-chill voicings (Fmaj9 -> Emin7 -> Dm9 -> Cmaj9 -> Bbmaj7 -> Am7 -> Gm9 -> C13sus4)
+interface BarScore {
+  chord: number[]; // MIDI notes
+  melody: [number, number, number][]; // [beatOffset (0..4), midi, durBeats]
 }
 
-function buildScore(): { events: NoteEvent[]; length: number } {
-  const events: NoteEvent[] = [];
+const LOFI_PROGRESSION: BarScore[] = [
+  {
+    // Fmaj9
+    chord: [53, 57, 60, 64, 67],
+    melody: [
+      [0.5, 76, 1.4],
+      [2.25, 74, 0.9],
+      [3.25, 72, 1.1],
+    ],
+  },
+  {
+    // Emin7
+    chord: [52, 55, 59, 62, 67],
+    melody: [
+      [0.75, 71, 1.5],
+      [2.5, 74, 1.3],
+    ],
+  },
+  {
+    // Dm9
+    chord: [50, 53, 57, 60, 64],
+    melody: [
+      [0.5, 72, 1.2],
+      [2.0, 69, 1.0],
+      [3.25, 71, 0.9],
+    ],
+  },
+  {
+    // Cmaj9
+    chord: [48, 55, 59, 62, 64],
+    melody: [
+      [0.5, 74, 1.8],
+      [2.75, 72, 1.2],
+    ],
+  },
+  {
+    // Bbmaj7
+    chord: [46, 53, 57, 62, 65],
+    melody: [
+      [0.5, 77, 1.3],
+      [2.0, 76, 1.1],
+      [3.25, 74, 0.9],
+    ],
+  },
+  {
+    // Am9
+    chord: [45, 52, 55, 59, 64],
+    melody: [
+      [0.5, 72, 1.7],
+      [2.5, 71, 1.3],
+    ],
+  },
+  {
+    // Gm9
+    chord: [43, 53, 57, 58, 62],
+    melody: [
+      [0.5, 74, 1.2],
+      [2.0, 72, 1.0],
+      [3.15, 69, 1.0],
+    ],
+  },
+  {
+    // C9sus4 -> warm resolve
+    chord: [48, 55, 58, 62, 65],
+    melody: [
+      [0.5, 72, 1.4],
+      [2.25, 74, 1.6],
+    ],
+  },
+];
+
+interface ScheduledEvent {
+  time: number;
+  kind: 'chord' | 'note';
+  notes: number[];
+  dur: number;
+}
+
+const BEAT_SEC = 0.86; // ~70 BPM chill tempo
+
+function buildLofiScore(): { events: ScheduledEvent[]; length: number } {
+  const events: ScheduledEvent[] = [];
   let t = 0;
 
-  const addSong = (melody: [number, number][], chords: string[], beat: number, pickup: number) => {
-    const start = t;
-    for (const [midi, beats] of melody) {
-      if (midi > 0) events.push({ time: t, midi: midi + 12, dur: beats * beat, kind: 'bell' });
-      t += beats * beat;
-    }
-    chords.forEach((name, bar) => {
-      const barStart = start + (pickup + bar * 3) * beat;
-      if (name === 'CD7') {
-        events.push({ time: barStart, midi: -1, dur: 2 * beat, kind: 'pad', chord: 'C' });
-        events.push({ time: barStart + 2 * beat, midi: -1, dur: beat, kind: 'pad', chord: 'D7' });
-      } else {
-        events.push({ time: barStart, midi: -1, dur: 3 * beat, kind: 'pad', chord: name });
-      }
+  for (const bar of LOFI_PROGRESSION) {
+    // Main Rhodes chord on beat 0
+    events.push({ time: t, kind: 'chord', notes: bar.chord, dur: BEAT_SEC * 3.7 });
+    // Soft ghost chord restrike on beat 2.5 for lo-fi bounce
+    events.push({
+      time: t + BEAT_SEC * 2.5,
+      kind: 'chord',
+      notes: bar.chord.slice(1),
+      dur: BEAT_SEC * 1.4,
     });
-    t += beat * 3; // breathing gap
-  };
+    // Sparse dreamy top melody notes
+    for (const [offset, midi, durBeats] of bar.melody) {
+      events.push({
+        time: t + offset * BEAT_SEC,
+        kind: 'note',
+        notes: [midi],
+        dur: durBeats * BEAT_SEC,
+      });
+    }
+    t += BEAT_SEC * 4;
+  }
 
-  addSong(WE_WISH, WE_WISH_CHORDS, 0.46, 1);
-  addSong(SILENT_NIGHT, SILENT_NIGHT_CHORDS, 0.42, 0);
   events.sort((a, b) => a.time - b.time);
-  return { events, length: t + 1 };
+  return { events, length: t };
 }
 
 const midiToFreq = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
-/* ---------- Manager --------------------------------------------------- */
 class AudioManager {
   private mode: Mode = 'idle';
   private muted = false;
@@ -102,7 +140,7 @@ class AudioManager {
   private master: GainNode | null = null;
   private bus: GainNode | null = null;
   private schedulerId: number | null = null;
-  private score = buildScore();
+  private score = buildLofiScore();
   private cursor = 0;
   private loopStart = 0;
   private listeners = new Set<Listener>();
@@ -152,7 +190,7 @@ class AudioManager {
       if (this.master && this.ctx) {
         const now = this.ctx.currentTime;
         this.master.gain.cancelScheduledValues(now);
-        this.master.gain.setTargetAtTime(m ? 0 : SYNTH_VOLUME, now, 0.15);
+        this.master.gain.setTargetAtTime(m ? 0 : SYNTH_VOLUME, now, 0.18);
       }
     } catch {
       /* noop */
@@ -204,46 +242,104 @@ class AudioManager {
     this.ensureContext();
     const ctx = this.ctx;
     if (!ctx) return;
+
     try {
       if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+
       this.master = ctx.createGain();
       this.master.gain.value = this.muted ? 0 : SYNTH_VOLUME;
       this.master.connect(ctx.destination);
 
-      // gentle warmth: lowpass + reverb send
-      const tone = ctx.createBiquadFilter();
-      tone.type = 'lowpass';
-      tone.frequency.value = 5200;
-      tone.connect(this.master);
+      // Warm lo-fi tone shaping: soft lowpass + subtle stereo tremolo + lush reverb send
+      const warmthFilter = ctx.createBiquadFilter();
+      warmthFilter.type = 'lowpass';
+      warmthFilter.frequency.value = 1950;
+      warmthFilter.Q.value = 0.7;
+
+      const tremoloGain = ctx.createGain();
+      tremoloGain.gain.value = 0.92;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 3.2;
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.value = 0.065;
+      lfo.connect(lfoDepth);
+      lfoDepth.connect(tremoloGain.gain);
+      lfo.start();
+
+      tremoloGain.connect(warmthFilter);
+      warmthFilter.connect(this.master);
 
       this.bus = ctx.createGain();
       this.bus.gain.value = 1;
-      this.bus.connect(tone);
+      this.bus.connect(tremoloGain);
 
+      // Dreamy room reverb
       const reverb = ctx.createConvolver();
-      reverb.buffer = this.makeImpulse(ctx, 2.8);
+      reverb.buffer = this.makeWarmImpulse(ctx, 2.6);
       const wet = ctx.createGain();
-      wet.gain.value = 0.42;
+      wet.gain.value = 0.38;
       this.bus.connect(reverb);
       reverb.connect(wet);
-      wet.connect(tone);
+      wet.connect(warmthFilter);
+
+      // Ultra-soft lo-fi tape/vinyl warmth bed
+      this.startSoftVinyl(ctx, this.master);
 
       this.cursor = 0;
-      this.loopStart = ctx.currentTime + 0.15;
-      this.schedulerId = window.setInterval(() => this.schedule(), 120);
+      this.loopStart = ctx.currentTime + 0.18;
+      this.schedulerId = window.setInterval(() => this.schedule(), 140);
       this.schedule();
     } catch {
       /* audio is optional — never break the experience */
     }
   }
 
-  private makeImpulse(ctx: AudioContext, seconds: number) {
+  private startSoftVinyl(ctx: AudioContext, dest: AudioNode) {
+    try {
+      const len = ctx.sampleRate * 4;
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        // Very gentle pink-ish hiss + occasional tiny soft dust pop
+        const base = (Math.random() * 2 - 1) * 0.014;
+        const pop = Math.random() < 0.00022 ? (Math.random() * 2 - 1) * 0.2 : 0;
+        data[i] = base + pop;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1600;
+      bp.Q.value = 0.6;
+
+      const g = ctx.createGain();
+      g.gain.value = 0.14;
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(dest);
+      src.start();
+    } catch {
+      /* noop */
+    }
+  }
+
+  private makeWarmImpulse(ctx: AudioContext, seconds: number) {
     const rate = ctx.sampleRate;
     const len = Math.floor(rate * seconds);
     const buf = ctx.createBuffer(2, len, rate);
     for (let ch = 0; ch < 2; ch++) {
       const d = buf.getChannelData(ch);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        // One-pole lowpass inside impulse for silky warm tail
+        last = last * 0.72 + white * 0.28;
+        d[i] = last * Math.pow(1 - i / len, 2.8);
+      }
     }
     return buf;
   }
@@ -251,13 +347,14 @@ class AudioManager {
   private schedule() {
     const ctx = this.ctx;
     if (!ctx || !this.bus) return;
-    const ahead = ctx.currentTime + 0.6;
+    const ahead = ctx.currentTime + 0.75;
     const { events, length } = this.score;
-    // if the tab was suspended for long, resync instead of bursting notes
-    if (this.loopStart + (events[this.cursor]?.time ?? 0) < ctx.currentTime - 1) {
-      this.loopStart = ctx.currentTime + 0.1;
+
+    if (this.loopStart + (events[this.cursor]?.time ?? 0) < ctx.currentTime - 1.2) {
+      this.loopStart = ctx.currentTime + 0.12;
       this.cursor = 0;
     }
+
     while (true) {
       if (this.cursor >= events.length) {
         this.cursor = 0;
@@ -267,102 +364,103 @@ class AudioManager {
       const t = this.loopStart + ev.time;
       if (t > ahead) break;
       if (t >= ctx.currentTime - 0.05) {
-        if (ev.kind === 'bell') this.bell(t, midiToFreq(ev.midi), ev.dur);
-        else this.pad(t, ev.chord ?? 'G', ev.dur);
+        if (ev.kind === 'chord') {
+          const isGhost = ev.notes.length <= 4;
+          ev.notes.forEach((midi, idx) => {
+            // Subtle humanized Rhodes roll (24ms between fingers)
+            const strumDelay = idx * 0.024 + Math.random() * 0.008;
+            const velocity = isGhost ? 0.065 : idx === 0 ? 0.13 : 0.095;
+            this.playRhodesKey(t + strumDelay, midiToFreq(midi), ev.dur, velocity);
+          });
+        } else {
+          this.playRhodesKey(t, midiToFreq(ev.notes[0]), ev.dur, 0.115);
+        }
       }
       this.cursor++;
     }
   }
 
-  private bell(t: number, freq: number, dur: number) {
+  /** Warm Electric Piano / Rhodes voice: mellow sine body + soft 2nd harmonic + delicate bell tine. */
+  private playRhodesKey(t: number, freq: number, dur: number, peak: number) {
     const ctx = this.ctx!;
     const out = ctx.createGain();
     out.gain.value = 1;
-    let node: AudioNode = out;
+
+    let sink: AudioNode = out;
     if (typeof ctx.createStereoPanner === 'function') {
       const pan = ctx.createStereoPanner();
-      pan.pan.value = (Math.random() * 2 - 1) * 0.35;
+      pan.pan.value = Math.max(-0.4, Math.min(0.4, (freq - 320) / 700));
       out.connect(pan);
-      node = pan;
+      sink = pan;
     }
-    node.connect(this.bus!);
-    const decay = Math.max(1.6, dur * 2.2);
-    const partials: [number, number, OscillatorType][] = [
-      [1, 0.32, 'sine'],
-      [2, 0.12, 'sine'],
-      [3.01, 0.05, 'triangle'],
-      [4.17, 0.025, 'sine'],
-    ];
-    for (const [ratio, amp, type] of partials) {
-      const osc = ctx.createOscillator();
-      osc.type = type;
-      osc.frequency.value = freq * ratio;
-      const g = ctx.createGain();
-      const d = decay / Math.sqrt(ratio);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(amp, t + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-      osc.connect(g);
-      g.connect(out);
-      osc.start(t);
-      osc.stop(t + d + 0.05);
-      osc.onended = () => {
-        try {
-          osc.disconnect();
-          g.disconnect();
-        } catch {
-          /* noop */
-        }
-      };
-    }
-    window.setTimeout(() => {
-      try {
-        out.disconnect();
-        node.disconnect();
-      } catch {
-        /* noop */
-      }
-    }, (t - ctx.currentTime + decay + 0.5) * 1000);
-  }
+    sink.connect(this.bus!);
 
-  private pad(t: number, chord: string, dur: number) {
-    const ctx = this.ctx!;
-    const notes = CHORDS[chord] ?? CHORDS.G;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 900;
-    filter.connect(this.bus!);
-    const end = t + dur + 1.2;
-    notes.forEach((m, idx) => {
-      const osc = ctx.createOscillator();
-      osc.type = idx === 0 ? 'sine' : 'triangle';
-      osc.frequency.value = midiToFreq(m);
-      osc.detune.value = (Math.random() - 0.5) * 8;
-      const g = ctx.createGain();
-      const peak = idx === 0 ? 0.07 : 0.022;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(peak, t + 0.35);
-      g.gain.setTargetAtTime(0.0001, t + dur * 0.7, 0.45);
-      osc.connect(g);
-      g.connect(filter);
-      osc.start(t);
-      osc.stop(end);
-      osc.onended = () => {
-        try {
-          osc.disconnect();
-          g.disconnect();
-        } catch {
-          /* noop */
-        }
-      };
-    });
+    const release = Math.max(1.5, dur + 0.9);
+    const detuneCents = (Math.random() - 0.5) * 7;
+
+    // 1. Fundamental warm Rhodes body
+    const body = ctx.createOscillator();
+    body.type = 'sine';
+    body.frequency.value = freq;
+    body.detune.value = detuneCents;
+
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.setValueAtTime(0.0001, t);
+    bodyGain.gain.exponentialRampToValueAtTime(peak, t + 0.018);
+    bodyGain.gain.exponentialRampToValueAtTime(peak * 0.45, t + dur * 0.65);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + release);
+
+    body.connect(bodyGain);
+    bodyGain.connect(out);
+    body.start(t);
+    body.stop(t + release + 0.06);
+
+    // 2. Soft 2nd harmonic warmth (triangle)
+    const warm = ctx.createOscillator();
+    warm.type = 'triangle';
+    warm.frequency.value = freq * 2;
+    warm.detune.value = -detuneCents;
+
+    const warmGain = ctx.createGain();
+    warmGain.gain.setValueAtTime(0.0001, t);
+    warmGain.gain.exponentialRampToValueAtTime(peak * 0.18, t + 0.014);
+    warmGain.gain.exponentialRampToValueAtTime(0.0001, t + release * 0.52);
+
+    warm.connect(warmGain);
+    warmGain.connect(out);
+    warm.start(t);
+    warm.stop(t + release * 0.56);
+
+    // 3. Very subtle Rhodes tine transient (decays quickly so it is never harsh)
+    const tine = ctx.createOscillator();
+    tine.type = 'sine';
+    tine.frequency.value = freq * 3;
+
+    const tineGain = ctx.createGain();
+    tineGain.gain.setValueAtTime(0.0001, t);
+    tineGain.gain.exponentialRampToValueAtTime(peak * 0.09, t + 0.008);
+    tineGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+
+    tine.connect(tineGain);
+    tineGain.connect(out);
+    tine.start(t);
+    tine.stop(t + 0.28);
+
+    const cleanupMs = (t - ctx.currentTime + release + 0.4) * 1000;
     window.setTimeout(() => {
       try {
-        filter.disconnect();
+        body.disconnect();
+        bodyGain.disconnect();
+        warm.disconnect();
+        warmGain.disconnect();
+        tine.disconnect();
+        tineGain.disconnect();
+        out.disconnect();
+        sink.disconnect();
       } catch {
         /* noop */
       }
-    }, (end - ctx.currentTime + 0.3) * 1000);
+    }, Math.max(100, cleanupMs));
   }
 
   private bindVisibility() {

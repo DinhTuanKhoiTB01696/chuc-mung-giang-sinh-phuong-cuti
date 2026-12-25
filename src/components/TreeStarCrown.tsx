@@ -3,10 +3,12 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { TREE_TOP_Y } from './RealisticPinkTree';
 
-/** Sculpted champagne-gold 3D faceted star crowning the pink atelier tree. */
-export default function TreeStarCrown() {
+/** Sculpted champagne-gold 3D faceted star crowning the tree; fades out smoothly in Heart mode. */
+export default function TreeStarCrown({ visible }: { visible: boolean }) {
   const group = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
+  const lightRef = useRef<THREE.PointLight>(null);
+  const visRef = useRef(visible ? 1 : 0);
 
   const starGeo = useMemo(() => {
     const shape = new THREE.Shape();
@@ -52,14 +54,20 @@ export default function TreeStarCrown() {
   useFrame((state, delta) => {
     const g = group.current;
     if (!g) return;
+    visRef.current = THREE.MathUtils.damp(visRef.current, visible ? 1 : 0, 3.2, delta);
+    const v = visRef.current;
+    g.visible = v > 0.015;
     const t = state.clock.elapsedTime;
-    const pulse = 1 + Math.sin(t * 2.1) * 0.04;
+    const pulse = (1 + Math.sin(t * 2.1) * 0.04) * Math.max(0.001, v);
     g.scale.setScalar(pulse);
     g.rotation.y += delta * 0.72;
     g.position.y = TREE_TOP_Y + 0.34 + Math.sin(t * 1.4) * 0.045;
     if (ringRef.current) {
       ringRef.current.rotation.z = t * 0.25;
       ringRef.current.rotation.x = Math.sin(t * 0.6) * 0.22;
+    }
+    if (lightRef.current) {
+      lightRef.current.intensity = 5.2 * v;
     }
   });
 
@@ -87,7 +95,7 @@ export default function TreeStarCrown() {
         <ringGeometry args={[0.56, 0.585, 64]} />
         <meshBasicMaterial color="#f7d698" transparent opacity={0.62} side={THREE.DoubleSide} toneMapped={false} />
       </mesh>
-      <pointLight color="#f7d698" intensity={5.2} distance={7} decay={2} />
+      <pointLight ref={lightRef} color="#f7d698" intensity={5.2} distance={7} decay={2} />
     </group>
   );
 }

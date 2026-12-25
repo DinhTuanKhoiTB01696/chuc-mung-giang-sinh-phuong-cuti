@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import Scene3D, { type Stage } from './components/Scene3D';
+import type { TreeShape } from './components/RealisticPinkTree';
 import IntroScreen from './components/IntroScreen';
 import HudControls from './components/HudControls';
 import LetterModal from './components/LetterModal';
 import ComfortBoxModal from './components/ComfortBoxModal';
-import WealthTicketModal from './components/WealthTicketModal';
+import ChristmasPrayerModal from './components/ChristmasPrayerModal';
 import FinaleOverlay from './components/FinaleOverlay';
 import { MEMORY_CHAPTERS } from './data/content';
 import { audioManager } from './utils/audioManager';
 
 /**
  * Luxury Pink Atelier 3D Christmas Tree & IG Flipbook for Nguyễn Mỹ Phương.
- * Enforces strict sequential unlocking (1 -> 2 -> 3 -> 4 -> 5 -> 6).
+ * - Strict sequential unlocking (1 -> 2 -> 3 -> 4 -> 5 -> 6)
+ * - Smooth 3D morphing between Frosted Pink Tree and Giant Glowing Beating Heart
  */
 export default function App() {
   const [isMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
   const [stage, setStage] = useState<Stage>('intro');
+  const [shape, setShape] = useState<TreeShape>('tree');
 
   // Strict sequential unlock state: only Chapter #1 is unlocked at the start
   const [unlockedUpTo, setUnlockedUpTo] = useState<number>(1);
@@ -24,7 +27,7 @@ export default function App() {
   const [activeChapterId, setActiveChapterId] = useState<number | null>(null);
 
   const [showComfort, setShowComfort] = useState(false);
-  const [showWealth, setShowWealth] = useState(false);
+  const [showPrayer, setShowPrayer] = useState(false);
   const [showFinale, setShowFinale] = useState(false);
 
   const [muted, setMuted] = useState(false);
@@ -38,7 +41,6 @@ export default function App() {
 
   useEffect(() => audioManager.subscribe(setMuted), []);
 
-  // Show gentle pointer hint right after camera fly-in
   useEffect(() => {
     if (stage !== 'atelier') return;
     const t1 = window.setTimeout(() => setShowEntryHint(true), 2900);
@@ -62,6 +64,16 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), duration);
   }, []);
 
+  const handleChangeShape = useCallback((nextShape: TreeShape) => {
+    setShape((prev) => {
+      if (prev === nextShape) return prev;
+      if (nextShape === 'heart') {
+        setBurstKey((k) => k + 1);
+      }
+      return nextShape;
+    });
+  }, []);
+
   const handleSelectChapter = useCallback(
     (chapterId: number) => {
       setShowEntryHint(false);
@@ -76,7 +88,7 @@ export default function App() {
         return;
       }
       setShowComfort(false);
-      setShowWealth(false);
+      setShowPrayer(false);
       setShowFinale(false);
       setActiveChapterId(chapterId);
     },
@@ -111,24 +123,38 @@ export default function App() {
     [triggerToast],
   );
 
-  const handleCleanView = useCallback(() => {
+  const handleCleanView = useCallback((seconds = 5) => {
     setCleanView(true);
     window.clearTimeout(cleanTimerRef.current);
-    cleanTimerRef.current = window.setTimeout(() => setCleanView(false), 5000);
+    cleanTimerRef.current = window.setTimeout(() => setCleanView(false), seconds * 1000);
   }, []);
 
   const triggerCelebrate = useCallback(() => {
     setBurstKey((k) => k + 1);
   }, []);
 
-  const activeChapter = activeChapterId !== null ? MEMORY_CHAPTERS.find((c) => c.id === activeChapterId) ?? null : null;
-  const anyModalOpen = activeChapter !== null || showComfort || showWealth || showFinale;
+  const handleAcceptAndMorphHeart = useCallback(() => {
+    setShape('heart');
+    setBurstKey((k) => k + 1);
+  }, []);
+
+  const handleShowGlowingHeart = useCallback(() => {
+    setShowFinale(false);
+    setShape('heart');
+    setBurstKey((k) => k + 1);
+    handleCleanView(6);
+  }, [handleCleanView]);
+
+  const activeChapter =
+    activeChapterId !== null ? MEMORY_CHAPTERS.find((c) => c.id === activeChapterId) ?? null : null;
+  const anyModalOpen = activeChapter !== null || showComfort || showPrayer || showFinale;
   const hudVisible = stage === 'atelier' && !cleanView && !anyModalOpen;
 
   return (
     <main className="fixed inset-0 select-none overflow-hidden">
       <Scene3D
         stage={stage}
+        shape={shape}
         isMobile={isMobile}
         unlockedUpTo={unlockedUpTo}
         completedIds={completedIds}
@@ -151,32 +177,34 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Minimalist Frosted Pink-Glass HUD */}
+      {/* Minimalist Frosted Pink-Glass HUD + [ Cây Thông | Trái Tim ] Switcher */}
       <HudControls
         visible={hudVisible}
+        shape={shape}
+        onChangeShape={handleChangeShape}
         unlockedUpTo={unlockedUpTo}
         completedIds={completedIds}
         muted={muted}
         onToggleMute={() => audioManager.toggleMute()}
-        onCleanView={handleCleanView}
+        onCleanView={() => handleCleanView(5)}
         onOpenComfort={() => setShowComfort(true)}
-        onOpenWealth={() => setShowWealth(true)}
+        onOpenPrayer={() => setShowPrayer(true)}
         onSelectChapter={handleSelectChapter}
         onOpenFinale={() => setShowFinale(true)}
       />
 
       {/* Gentle Entry Hint */}
       <AnimatePresence>
-        {showEntryHint && hudVisible && completedIds.size === 0 && (
+        {showEntryHint && hudVisible && shape === 'tree' && completedIds.size === 0 && (
           <motion.div
             key="entry-hint"
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.6 }}
-            className="pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center px-5"
+            className="pointer-events-none fixed inset-x-0 bottom-[118px] z-30 flex justify-center px-5"
           >
-            <p className="pink-glass animate-floaty rounded-full px-4 py-2 text-center text-xs font-medium text-blush-50/95">
+            <p className="pink-glass animate-floaty rounded-full px-4 py-2 text-center text-xs font-medium text-[#FCE7F3]">
               Chạm vào tấm Polaroid 01 đang phát sáng trên cây thông nha người đẹp 🎀
             </p>
           </motion.div>
@@ -194,7 +222,7 @@ export default function App() {
             transition={{ type: 'spring', stiffness: 360, damping: 26 }}
             className="pointer-events-none fixed inset-x-0 top-20 z-[70] flex justify-center px-4"
           >
-            <div className="pink-glass-strong rounded-full px-4 py-2.5 text-center text-xs font-semibold text-blush-50 shadow-xl sm:text-sm">
+            <div className="pink-glass-strong rounded-full px-4 py-2.5 text-center text-xs font-semibold text-[#FCE7F3] shadow-xl sm:text-sm">
               {toast}
             </div>
           </motion.div>
@@ -219,13 +247,13 @@ export default function App() {
         {showComfort && <ComfortBoxModal key="comfort-modal" onClose={() => setShowComfort(false)} />}
       </AnimatePresence>
 
-      {/* Bùa Vía Giàu 2026 */}
+      {/* Lời Nguyện Giáng Sinh (tinh thần Công giáo) */}
       <AnimatePresence>
-        {showWealth && (
-          <WealthTicketModal
-            key="wealth-modal"
-            onClose={() => setShowWealth(false)}
-            onClaimBurst={triggerCelebrate}
+        {showPrayer && (
+          <ChristmasPrayerModal
+            key="prayer-modal"
+            onClose={() => setShowPrayer(false)}
+            onBlessBurst={triggerCelebrate}
           />
         )}
       </AnimatePresence>
@@ -235,16 +263,16 @@ export default function App() {
         {showFinale && (
           <FinaleOverlay
             key="finale-overlay"
-            onCelebrate={triggerCelebrate}
+            onAcceptAndMorphHeart={handleAcceptAndMorphHeart}
+            onShowGlowingHeart={handleShowGlowingHeart}
             onOpenComfort={() => {
               setShowFinale(false);
               setShowComfort(true);
             }}
-            onOpenWealth={() => {
+            onOpenPrayer={() => {
               setShowFinale(false);
-              setShowWealth(true);
+              setShowPrayer(true);
             }}
-            onCleanView={handleCleanView}
             onClose={() => setShowFinale(false)}
           />
         )}

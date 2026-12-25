@@ -44,7 +44,6 @@ function useCoverTexture(url: string) {
             tex.offset.set((1 - 1 / aspect) / 2, 0);
           } else if (aspect < 1) {
             tex.repeat.set(1, aspect);
-            // Bias slightly upward so portraits keep faces nicely centered
             tex.offset.set(0, (1 - aspect) * 0.62);
           }
         }
@@ -52,9 +51,7 @@ function useCoverTexture(url: string) {
         setTexture(tex);
       },
       undefined,
-      () => {
-        // Keep null fallback color if loading fails
-      },
+      () => {},
     );
 
     return () => {
@@ -112,7 +109,6 @@ function HangingPolaroid({
     onSelect(chapter.id, worldPos);
   };
 
-  // Orient Polaroid outward from the tree axis (facing away from center)
   const faceAngle = Math.atan2(position[0], position[2]);
 
   return (
@@ -152,7 +148,7 @@ function HangingPolaroid({
         <mesh position={[0, 0, 0]}>
           <boxGeometry args={[0.84, 1.02, 0.03]} />
           <meshStandardMaterial
-            color={isUnlocked ? '#faf3f0' : '#584857'}
+            color={isUnlocked ? '#fff9f5' : '#584857'}
             emissive={isCurrent ? '#ffb4d0' : isUnlocked ? '#f0c6d4' : '#000000'}
             emissiveIntensity={isCurrent ? 0.34 : isUnlocked ? 0.16 : 0}
             roughness={0.55}
@@ -160,7 +156,6 @@ function HangingPolaroid({
           />
         </mesh>
 
-        {/* Subtle luminous frame rim for unlocked / current Polaroids */}
         {isUnlocked && (
           <mesh position={[0, 0, -0.018]}>
             <planeGeometry args={[0.92, 1.1]} />
@@ -186,7 +181,7 @@ function HangingPolaroid({
           />
         </mesh>
 
-        {/* Back side subtle stationery print so rotating behind the Polaroid looks finished */}
+        {/* Back side subtle print */}
         <mesh position={[0, 0.085, -0.018]} rotation={[0, Math.PI, 0]}>
           <planeGeometry args={[0.72, 0.72]} />
           <meshBasicMaterial
@@ -205,10 +200,8 @@ function HangingPolaroid({
           </mesh>
         )}
 
-        {/* Local warm shimmer light on the current next-to-read Polaroid */}
         {isCurrent && <pointLight position={[0, 0, 0.45]} color="#ff9ec2" intensity={1.4} distance={2.5} decay={2} />}
 
-        {/* Floating chapter badge */}
         {showLabels && (
           <Html
             position={[0, -0.66, 0.04]}
@@ -255,6 +248,7 @@ interface TreePolaroidsProps {
   chapters: MemoryChapter[];
   unlockedUpTo: number;
   completedIds: Set<number>;
+  visible: boolean;
   showLabels: boolean;
   paused: boolean;
   onSelect: (chapterId: number, worldPos: THREE.Vector3) => void;
@@ -262,17 +256,21 @@ interface TreePolaroidsProps {
 
 /**
  * 6 physical cream-white 3D Polaroid frames hanging directly on the outer tree branches.
+ * Scales smoothly to zero when morphing into Heart mode.
  */
 export default function TreePolaroids({
   chapters,
   unlockedUpTo,
   completedIds,
+  visible,
   showLabels,
   paused,
   onSelect,
 }: TreePolaroidsProps) {
+  const containerRef = useRef<THREE.Group>(null);
+  const visRef = useRef(visible ? 1 : 0);
+
   const placements = useMemo(() => {
-    // Staggered heights & azimuths so #1 greets the viewer right in front on entry
     const heights = [0.28, 0.42, 0.56, 0.34, 0.49, 0.68];
     const angles = [0.18, 1.25, 2.38, 3.45, 4.55, 5.55];
 
@@ -286,8 +284,17 @@ export default function TreePolaroids({
     });
   }, [chapters]);
 
+  useFrame((_, delta) => {
+    const c = containerRef.current;
+    if (!c) return;
+    visRef.current = THREE.MathUtils.damp(visRef.current, visible ? 1 : 0, 3.6, delta);
+    const v = visRef.current;
+    c.visible = v > 0.02;
+    c.scale.setScalar(Math.max(0.001, v));
+  });
+
   return (
-    <group>
+    <group ref={containerRef}>
       {placements.map(({ chapter, pos, angle }, idx) => {
         const isUnlocked = chapter.id <= unlockedUpTo;
         const isCompleted = completedIds.has(chapter.id);
@@ -302,7 +309,7 @@ export default function TreePolaroids({
             isUnlocked={isUnlocked}
             isCompleted={isCompleted}
             isCurrent={isCurrent}
-            showLabels={showLabels}
+            showLabels={visible && showLabels}
             paused={paused}
             onSelect={onSelect}
           />

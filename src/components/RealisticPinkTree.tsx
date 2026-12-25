@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
+export type TreeShape = 'tree' | 'heart';
+
 export const TREE_BASE_Y = -3.35;
 export const TREE_HEIGHT = 7.2;
 export const TREE_RADIUS = 2.68;
@@ -33,33 +35,88 @@ const ATELIER_PALETTE = {
   frostedPink: toLinear('#ffd4e5'),
   blushRose: toLinear('#ff9ec4'),
   deepRose: toLinear('#df6c9b'),
+  pearlPink: toLinear('#ffb8dc'),
+  vibrantRose: toLinear('#ff79b4'),
   petalWhite: toLinear('#fff3f8'),
   champagne: toLinear('#f7d594'),
   warmGold: toLinear('#ffdba3'),
 };
 
+/* ---------- Uniform Heart Curve Sampling ---------- */
+const heartXY = (t: number) => ({
+  x: 16 * Math.pow(Math.sin(t), 3),
+  y: 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t),
+});
+
+const heartCurveSpeed = (t: number) => {
+  const dx = 48 * Math.sin(t) ** 2 * Math.cos(t);
+  const dy = -13 * Math.sin(t) + 10 * Math.sin(2 * t) + 6 * Math.sin(3 * t) + 4 * Math.sin(4 * t);
+  return Math.hypot(dx, dy);
+};
+
+let maxHeartCurveSpeed = 0;
+for (let k = 0; k <= 1500; k++) {
+  maxHeartCurveSpeed = Math.max(maxHeartCurveSpeed, heartCurveSpeed((k / 1500) * Math.PI * 2));
+}
+
+const sampleHeartT = () => {
+  for (let tries = 0; tries < 40; tries++) {
+    const t = Math.random() * Math.PI * 2;
+    if (Math.random() * maxHeartCurveSpeed <= heartCurveSpeed(t)) return t;
+  }
+  return Math.random() * Math.PI * 2;
+};
+
+/* ---------- Shaders ---------- */
 const particleVert = /* glsl */ `
   uniform float uTime;
   uniform float uReveal;
+  uniform float uMorph;
   uniform float uPixelRatio;
+
   attribute vec3 aColor;
+  attribute vec3 aHeartPos;
+  attribute vec3 aHeartColor;
   attribute float aSize;
   attribute float aPhase;
   attribute float aSparkle;
+
   varying vec3 vColor;
   varying float vAlpha;
 
   void main() {
-    vec3 p = position;
-    // Gentle helical breathing swirl
-    float swirlAngle = uTime * 0.14 + p.y * 0.18 + aPhase * 0.25;
-    float breathe = 1.0 + sin(uTime * 1.1 + aPhase) * 0.015;
-    p.xz *= breathe;
-    p.x += cos(swirlAngle) * 0.028 * aSparkle;
-    p.z += sin(swirlAngle) * 0.028 * aSparkle;
-    p.y += sin(uTime * 0.9 + aPhase) * 0.022;
+    // Smooth eased morph parameter
+    float m = smoothstep(0.0, 1.0, uMorph);
+    float mid = sin(m * 3.14159265);
 
-    // Smooth expansion when revealed from intro
+    // 1. Tree state position with gentle helical breathing
+    vec3 treePos = position;
+    float swirlAngle = uTime * 0.14 + treePos.y * 0.18 + aPhase * 0.25;
+    treePos.xz *= 1.0 + sin(uTime * 1.1 + aPhase) * 0.014;
+    treePos.x += cos(swirlAngle) * 0.026 * aSparkle;
+    treePos.z += sin(swirlAngle) * 0.026 * aSparkle;
+    treePos.y += sin(uTime * 0.9 + aPhase) * 0.02;
+
+    // 2. Heart state position with realistic soft double-pulse heartbeat
+    vec3 heartPos = aHeartPos;
+    float beatCycle = mod(uTime * 1.18, 1.0);
+    float beat1 = exp(-pow((beatCycle - 0.14) / 0.065, 2.0));
+    float beat2 = exp(-pow((beatCycle - 0.30) / 0.075, 2.0)) * 0.62;
+    float pulse = 1.0 + (beat1 + beat2) * 0.068;
+    vec3 heartCenter = vec3(0.0, 0.72, 0.0);
+    heartPos = heartCenter + (heartPos - heartCenter) * pulse;
+    heartPos.y += sin(uTime * 1.15 + aPhase) * 0.032;
+
+    // 3. Blend Tree -> Heart with dreamy upward vortex bloom in the middle of transition
+    vec3 p = mix(treePos, heartPos, m);
+    float vortexAngle = mid * (1.85 + aSparkle * 1.2) + mid * p.y * 0.22;
+    float ca = cos(vortexAngle);
+    float sa = sin(vortexAngle);
+    p.xz = mat2(ca, -sa, sa, ca) * p.xz;
+    p.xz *= 1.0 + mid * (0.28 + 0.18 * aSparkle);
+    p.y += mid * (0.75 + 0.45 * sin(aPhase));
+
+    // Intro reveal expansion
     float spread = mix(1.18, 1.0, uReveal);
     p *= spread;
 
@@ -67,10 +124,14 @@ const particleVert = /* glsl */ `
     gl_Position = projectionMatrix * mv;
 
     float twinkle = 0.68 + 0.32 * sin(uTime * (2.2 + aSparkle * 3.0) + aPhase * 6.2831);
-    float boost = mix(0.75, 1.15, uReveal);
-    vColor = aColor * twinkle * boost;
-    vAlpha = (0.65 + 0.35 * twinkle) * mix(0.72, 1.0, uReveal);
-    gl_PointSize = aSize * uPixelRatio * (52.0 / max(-mv.z, 1.0));
+    float heartGlowBoost = mix(1.0, 1.22 + (beat1 + beat2) * 0.22, m);
+    float revealBoost = mix(0.75, 1.15, uReveal);
+    vec3 baseCol = mix(aColor, aHeartColor, m);
+
+    vColor = baseCol * twinkle * revealBoost * heartGlowBoost;
+    vAlpha = (0.68 + 0.32 * twinkle) * mix(0.72, 1.0, uReveal);
+    float sizeBoost = mix(1.0, 1.14, m) + mid * 0.28;
+    gl_PointSize = aSize * sizeBoost * uPixelRatio * (52.0 / max(-mv.z, 1.0));
   }
 `;
 
@@ -83,13 +144,14 @@ const particleFrag = /* glsl */ `
     if (d > 0.5) discard;
     float core = exp(-d * d * 24.0);
     float halo = pow(max(0.0, 1.0 - d * 2.0), 2.1);
-    float a = (core * 0.9 + halo * 0.55) * vAlpha;
-    gl_FragColor = vec4(vColor * (core * 1.35 + halo * 0.7), a);
+    float a = (core * 0.92 + halo * 0.55) * vAlpha;
+    gl_FragColor = vec4(vColor * (core * 1.38 + halo * 0.72), a);
   }
 `;
 
 const fairyVert = /* glsl */ `
   uniform float uTime;
+  uniform float uOpacity;
   uniform float uPixelRatio;
   attribute float aPhase;
   attribute float aSize;
@@ -98,14 +160,15 @@ const fairyVert = /* glsl */ `
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
-    vTwinkle = 0.58 + 0.42 * sin(uTime * 3.1 + aPhase);
-    gl_PointSize = aSize * uPixelRatio * (86.0 / max(-mv.z, 1.0));
+    vTwinkle = (0.58 + 0.42 * sin(uTime * 3.1 + aPhase)) * uOpacity;
+    gl_PointSize = aSize * uPixelRatio * (86.0 / max(-mv.z, 1.0)) * clamp(uOpacity * 1.2, 0.0, 1.0);
   }
 `;
 
 const fairyFrag = /* glsl */ `
   varying float vTwinkle;
   void main() {
+    if (vTwinkle < 0.01) discard;
     float d = length(gl_PointCoord - 0.5);
     if (d > 0.5) discard;
     float core = exp(-d * d * 32.0);
@@ -114,6 +177,49 @@ const fairyFrag = /* glsl */ `
     vec3 hotCenter = vec3(1.0, 0.97, 0.90);
     vec3 col = mix(warmGold, hotCenter, core) * (1.25 + 0.55 * vTwinkle);
     gl_FragColor = vec4(col * (core + glow * 0.65), (core + glow * 0.7) * vTwinkle);
+  }
+`;
+
+/* Rising pearlescent & champagne starlight shower in Heart mode */
+const risingVert = /* glsl */ `
+  uniform float uTime;
+  uniform float uStrength;
+  uniform float uPixelRatio;
+  attribute float aSpeed;
+  attribute float aPhase;
+  attribute float aSize;
+  attribute vec3 aColor;
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  const float H = 9.5;
+  void main() {
+    vec3 p = position;
+    float cycle = mod(p.y + uTime * aSpeed + 3.4, H);
+    p.y = -3.35 + cycle;
+    p.x += sin(uTime * 0.8 + aPhase) * 0.35;
+    p.z += cos(uTime * 0.7 + aPhase * 1.3) * 0.35;
+
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * mv;
+    float fadeIn = smoothstep(0.0, 1.4, cycle);
+    float fadeOut = smoothstep(H, H - 2.2, cycle);
+    float twinkle = 0.65 + 0.35 * sin(uTime * 4.2 + aPhase * 8.0);
+    vAlpha = fadeIn * fadeOut * twinkle * uStrength;
+    vColor = aColor * (1.25 + 0.35 * twinkle);
+    gl_PointSize = aSize * uPixelRatio * (68.0 / max(-mv.z, 1.0));
+  }
+`;
+
+const risingFrag = /* glsl */ `
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main() {
+    if (vAlpha < 0.01) discard;
+    float d = length(gl_PointCoord - 0.5);
+    if (d > 0.5) discard;
+    float g = pow(max(0.0, 1.0 - d * 2.0), 1.9);
+    gl_FragColor = vec4(vColor * g * 1.35, g * vAlpha);
   }
 `;
 
@@ -126,39 +232,42 @@ interface BaubleData {
 interface Props {
   isMobile: boolean;
   revealed: boolean;
+  shape: TreeShape;
 }
 
 /**
- * Luxury Pink Atelier 3D Christmas Tree:
- * - Swirling frosted-pink & champagne-gold particle cone (6k mobile / 11k desktop)
- * - Real 3D PBR glossy rose-gold & iridescent pearl baubles (MeshPhysicalMaterial clearcoat)
- * - Warm champagne fairy-light double spiral with delicate golden filament
+ * Luxury Pink Atelier 3D Christmas Tree with smooth GPU morphing into a
+ * Giant Glowing Beating 3D Heart (7,000 mobile / 11,000 desktop particles).
  */
-export default function RealisticPinkTree({ isMobile, revealed }: Props) {
+export default function RealisticPinkTree({ isMobile, revealed, shape }: Props) {
   const gl = useThree((s) => s.gl);
-  const particleCount = isMobile ? 6000 : 11000;
+  const particleCount = isMobile ? 7000 : 11000;
+
   const revealRef = useRef(revealed ? 1 : 0);
+  const morphRef = useRef(shape === 'heart' ? 1 : 0);
+  const solidTreeGroupRef = useRef<THREE.Group>(null);
   const roseGoldRef = useRef<THREE.InstancedMesh>(null);
   const pearlRef = useRef<THREE.InstancedMesh>(null);
-  const treeGroupRef = useRef<THREE.Group>(null);
+  const heartLightRef = useRef<THREE.PointLight>(null);
 
-  /* ---- 1. Frosted-pink & champagne particle cone ---- */
+  /* ---- 1. Dual-State Particle Geometry (Tree <-> Beating 3D Heart) ---- */
   const { particleGeo, particleMat } = useMemo(() => {
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(particleCount * 3);
     const col = new Float32Array(particleCount * 3);
+    const heartPos = new Float32Array(particleCount * 3);
+    const heartCol = new Float32Array(particleCount * 3);
     const sizes = new Float32Array(particleCount);
     const phases = new Float32Array(particleCount);
     const sparkles = new Float32Array(particleCount);
 
     const nCone = Math.floor(particleCount * 0.72);
     const nSwirl = Math.floor(particleCount * 0.14);
-    const nBase = Math.floor(particleCount * 0.10);
-    let idx = 0;
-
+    const nBase = Math.floor(particleCount * 0.1);
     const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
 
-    // Main frosted pink evergreen silhouette
+    // A) Populate Tree positions & colors
+    let idx = 0;
     const arms = 11;
     for (let k = 0; k < nCone; k++, idx++) {
       const h = Math.pow(Math.random(), 0.78);
@@ -168,14 +277,13 @@ export default function RealisticPinkTree({ isMobile, revealed }: Props) {
       const r = treeRadiusAt(h) * shell;
       const y = TREE_BASE_Y + h * TREE_HEIGHT + gauss() * 0.055;
 
-      // Outer tips are frostier petal-white & champagne; inner core is plush rose-pink
       const randTint = Math.random();
       let c: RGB;
       if (randTint < 0.44) {
         c = mixRgb(ATELIER_PALETTE.blushRose, ATELIER_PALETTE.frostedPink, shell);
       } else if (randTint < 0.76) {
         c = mixRgb(ATELIER_PALETTE.deepRose, ATELIER_PALETTE.blushRose, 0.35 + shell * 0.65);
-      } else if (randTint < 0.90) {
+      } else if (randTint < 0.9) {
         c = mixRgb(ATELIER_PALETTE.frostedPink, ATELIER_PALETTE.petalWhite, Math.random());
       } else {
         c = mixRgb(ATELIER_PALETTE.champagne, ATELIER_PALETTE.warmGold, Math.random());
@@ -193,7 +301,6 @@ export default function RealisticPinkTree({ isMobile, revealed }: Props) {
       sparkles[idx] = Math.random();
     }
 
-    // Champagne-gold & rose stardust swirl ribbons wrapping the cone
     for (let k = 0; k < nSwirl; k++, idx++) {
       const strand = k % 2;
       const h = Math.random() * 0.96;
@@ -216,7 +323,6 @@ export default function RealisticPinkTree({ isMobile, revealed }: Props) {
       sparkles[idx] = 0.7 + Math.random() * 0.3;
     }
 
-    // Reflective rose-champagne snowglobe base stardust halo
     for (let k = 0; k < nBase; k++, idx++) {
       const r = 1.9 + Math.pow(Math.random(), 1.25) * 3.1;
       const angle = Math.random() * Math.PI * 2;
@@ -235,7 +341,6 @@ export default function RealisticPinkTree({ isMobile, revealed }: Props) {
       sparkles[idx] = Math.random();
     }
 
-    // Remaining floating pink-champagne snowglobe aura motes
     for (; idx < particleCount; idx++) {
       const h = Math.random();
       const angle = Math.random() * Math.PI * 2;
@@ -254,8 +359,73 @@ export default function RealisticPinkTree({ isMobile, revealed }: Props) {
       sparkles[idx] = 0.85;
     }
 
+    // B) Populate Giant 3D Glowing Heart positions & pearlescent pink + champagne colors
+    const heartScale = 0.215;
+    const heartCenterY = 0.72;
+    const nHeartBody = Math.floor(particleCount * 0.84);
+    const nHeartHalo = Math.floor(particleCount * 0.1);
+
+    for (let i = 0; i < particleCount; i++) {
+      if (i < nHeartBody) {
+        const t = sampleHeartT();
+        const pt = heartXY(t);
+        // Sculpted 3D puffy heart shell + soft luminous core
+        const onOuterShell = Math.random() < 0.62;
+        const fill = onOuterShell ? 0.91 + Math.random() * 0.09 : Math.sqrt(Math.random()) * 0.91;
+        const x = pt.x * heartScale * fill + gauss() * 0.035;
+        const y = pt.y * heartScale * fill + heartCenterY + gauss() * 0.035;
+        const maxZ = 1.45 * Math.sqrt(Math.max(0.03, 1 - fill * fill));
+        // Push shell particles toward front/back sculpted surface for crisp 3D depth
+        const zFactor = onOuterShell ? (Math.random() < 0.5 ? 1 : -1) * (0.55 + Math.random() * 0.45) : Math.random() * 2 - 1;
+        const z = zFactor * maxZ;
+
+        heartPos[i * 3] = x;
+        heartPos[i * 3 + 1] = y;
+        heartPos[i * 3 + 2] = z;
+
+        const rCol = Math.random();
+        let hc: RGB;
+        if (rCol < 0.48) {
+          hc = mixRgb(ATELIER_PALETTE.vibrantRose, ATELIER_PALETTE.pearlPink, fill);
+        } else if (rCol < 0.76) {
+          hc = mixRgb(ATELIER_PALETTE.pearlPink, ATELIER_PALETTE.petalWhite, Math.random());
+        } else {
+          hc = mixRgb(ATELIER_PALETTE.champagne, ATELIER_PALETTE.warmGold, Math.random());
+        }
+        const b = 0.78 + fill * 0.45;
+        heartCol[i * 3] = hc[0] * b;
+        heartCol[i * 3 + 1] = hc[1] * b;
+        heartCol[i * 3 + 2] = hc[2] * b;
+      } else if (i < nHeartBody + nHeartHalo) {
+        // Orbiting champagne & blush stardust ring around the heart
+        const t = sampleHeartT();
+        const pt = heartXY(t);
+        const s = heartScale * (1.1 + Math.random() * 0.42);
+        heartPos[i * 3] = pt.x * s;
+        heartPos[i * 3 + 1] = pt.y * s + heartCenterY;
+        heartPos[i * 3 + 2] = gauss() * 1.35;
+        const hc = Math.random() < 0.55 ? ATELIER_PALETTE.champagne : ATELIER_PALETTE.frostedPink;
+        heartCol[i * 3] = hc[0] * 0.92;
+        heartCol[i * 3 + 1] = hc[1] * 0.92;
+        heartCol[i * 3 + 2] = hc[2] * 0.92;
+      } else {
+        // Shimmering floor reflection mist right above the obsidian mirror
+        const r = 1.2 + Math.pow(Math.random(), 1.2) * 3.8;
+        const a = Math.random() * Math.PI * 2;
+        heartPos[i * 3] = Math.cos(a) * r;
+        heartPos[i * 3 + 1] = TREE_BASE_Y + 0.04 + Math.abs(gauss()) * 0.12;
+        heartPos[i * 3 + 2] = Math.sin(a) * r;
+        const hc = mixRgb(ATELIER_PALETTE.pearlPink, ATELIER_PALETTE.champagne, Math.random());
+        heartCol[i * 3] = hc[0] * 0.78;
+        heartCol[i * 3 + 1] = hc[1] * 0.78;
+        heartCol[i * 3 + 2] = hc[2] * 0.78;
+      }
+    }
+
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('aHeartPos', new THREE.BufferAttribute(heartPos, 3));
+    geo.setAttribute('aHeartColor', new THREE.BufferAttribute(heartCol, 3));
     geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
     geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
     geo.setAttribute('aSparkle', new THREE.BufferAttribute(sparkles, 1));
@@ -269,12 +439,14 @@ export default function RealisticPinkTree({ isMobile, revealed }: Props) {
       uniforms: {
         uTime: { value: 0 },
         uReveal: { value: revealed ? 1 : 0 },
+        uMorph: { value: shape === 'heart' ? 1 : 0 },
         uPixelRatio: { value: Math.min(gl.getPixelRatio(), 1.5) },
       },
     });
 
     return { particleGeo: geo, particleMat: mat };
-  }, [particleCount, gl, revealed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [particleCount, gl]);
 
   /* ---- 2. Real 3D PBR glossy rose-gold & pearl baubles ---- */
   const { roseGoldBaubles, pearlBaubles } = useMemo(() => {
@@ -285,7 +457,7 @@ export default function RealisticPinkTree({ isMobile, revealed }: Props) {
 
     const rgCount = isMobile ? 48 : 74;
     const plCount = isMobile ? 32 : 48;
-    const goldenAngle = 2.399963229728653; // Fibonacci spiral distribution
+    const goldenAngle = 2.399963229728653;
 
     for (let i = 0; i < rgCount; i++) {
       const t = (i + 0.5) / rgCount;
@@ -388,6 +560,7 @@ export default function RealisticPinkTree({ isMobile, revealed }: Props) {
       blending: THREE.AdditiveBlending,
       uniforms: {
         uTime: { value: 0 },
+        uOpacity: { value: 1 },
         uPixelRatio: { value: Math.min(gl.getPixelRatio(), 1.5) },
       },
     });
@@ -398,6 +571,57 @@ export default function RealisticPinkTree({ isMobile, revealed }: Props) {
     return { fairyGeo: fGeo, fairyMat: fMat, ribbonGeo: rGeo };
   }, [isMobile, gl]);
 
+  /* ---- 4. Rising Heart Starlight Motes (Heart mode only) ---- */
+  const { risingGeo, risingMat } = useMemo(() => {
+    const count = isMobile ? 180 : 280;
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const speeds = new Float32Array(count);
+    const phases = new Float32Array(count);
+    const sizes = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const r = 0.8 + Math.random() * 4.8;
+      const a = Math.random() * Math.PI * 2;
+      pos[i * 3] = Math.cos(a) * r;
+      pos[i * 3 + 1] = Math.random() * 9.5;
+      pos[i * 3 + 2] = Math.sin(a) * r;
+      speeds[i] = 0.55 + Math.random() * 0.95;
+      phases[i] = Math.random() * Math.PI * 2;
+      sizes[i] = 0.55 + Math.random() * 1.1;
+      const c =
+        i % 3 === 0
+          ? ATELIER_PALETTE.champagne
+          : i % 3 === 1
+            ? ATELIER_PALETTE.pearlPink
+            : ATELIER_PALETTE.petalWhite;
+      col[i * 3] = c[0];
+      col[i * 3 + 1] = c[1];
+      col[i * 3 + 2] = c[2];
+    }
+
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1));
+    g.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+    g.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+
+    const m = new THREE.ShaderMaterial({
+      vertexShader: risingVert,
+      fragmentShader: risingFrag,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uStrength: { value: 0 },
+        uPixelRatio: { value: Math.min(gl.getPixelRatio(), 1.5) },
+      },
+    });
+    return { risingGeo: g, risingMat: m };
+  }, [isMobile, gl]);
+
   useEffect(() => {
     return () => {
       particleGeo.dispose();
@@ -405,67 +629,95 @@ export default function RealisticPinkTree({ isMobile, revealed }: Props) {
       fairyGeo.dispose();
       fairyMat.dispose();
       ribbonGeo.dispose();
+      risingGeo.dispose();
+      risingMat.dispose();
     };
-  }, [particleGeo, particleMat, fairyGeo, fairyMat, ribbonGeo]);
+  }, [particleGeo, particleMat, fairyGeo, fairyMat, ribbonGeo, risingGeo, risingMat]);
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
     revealRef.current = THREE.MathUtils.damp(revealRef.current, revealed ? 1 : 0, 2.2, delta);
+    const targetMorph = shape === 'heart' ? 1 : 0;
+    morphRef.current = THREE.MathUtils.damp(morphRef.current, targetMorph, 1.9, delta);
+
+    const m = morphRef.current;
+    const treeVis = Math.max(0, 1 - m * 1.45);
+
     particleMat.uniforms.uTime.value = t;
     particleMat.uniforms.uReveal.value = revealRef.current;
+    particleMat.uniforms.uMorph.value = m;
+
     fairyMat.uniforms.uTime.value = t;
+    fairyMat.uniforms.uOpacity.value = treeVis;
+
+    risingMat.uniforms.uTime.value = t;
+    risingMat.uniforms.uStrength.value = THREE.MathUtils.smoothstep(m, 0.35, 0.95);
+
+    if (solidTreeGroupRef.current) {
+      solidTreeGroupRef.current.visible = treeVis > 0.015;
+      solidTreeGroupRef.current.scale.setScalar(Math.max(0.001, treeVis));
+    }
+
+    if (heartLightRef.current) {
+      const pulse = 1 + Math.sin(t * 7.2) * 0.14;
+      heartLightRef.current.intensity = m * 5.2 * pulse;
+    }
   });
 
   return (
-    <group ref={treeGroupRef}>
-      {/* Dense frosted-pink & champagne particle cone */}
+    <group>
+      {/* Dual-state morphing particle cloud: Frosted Pink Tree <-> Giant Beating Heart */}
       <points geometry={particleGeo} material={particleMat} frustumCulled={false} />
 
-      {/* Glossy PBR Rose-Gold & Champagne Baubles */}
-      <instancedMesh ref={roseGoldRef} args={[undefined, undefined, roseGoldBaubles.length]} castShadow={false}>
-        <sphereGeometry args={[1, isMobile ? 16 : 24, isMobile ? 16 : 24]} />
-        <meshPhysicalMaterial
-          color="#ffffff"
-          metalness={0.85}
-          roughness={0.18}
-          clearcoat={1}
-          clearcoatRoughness={0.08}
-          envMapIntensity={1.65}
-        />
-      </instancedMesh>
+      {/* Solid PBR baubles & champagne ribbon (fade out cleanly during Heart mode) */}
+      <group ref={solidTreeGroupRef}>
+        <instancedMesh ref={roseGoldRef} args={[undefined, undefined, roseGoldBaubles.length]} castShadow={false}>
+          <sphereGeometry args={[1, isMobile ? 16 : 24, isMobile ? 16 : 24]} />
+          <meshPhysicalMaterial
+            color="#ffffff"
+            metalness={0.85}
+            roughness={0.18}
+            clearcoat={1}
+            clearcoatRoughness={0.08}
+            envMapIntensity={1.65}
+          />
+        </instancedMesh>
 
-      {/* Glossy PBR Iridescent Blush-Pearl Baubles */}
-      <instancedMesh ref={pearlRef} args={[undefined, undefined, pearlBaubles.length]} castShadow={false}>
-        <sphereGeometry args={[1, isMobile ? 16 : 24, isMobile ? 16 : 24]} />
-        <meshPhysicalMaterial
-          color="#ffffff"
-          metalness={0.32}
-          roughness={0.14}
-          clearcoat={1}
-          clearcoatRoughness={0.05}
-          iridescence={0.65}
-          iridescenceIOR={1.35}
-          envMapIntensity={1.5}
-        />
-      </instancedMesh>
+        <instancedMesh ref={pearlRef} args={[undefined, undefined, pearlBaubles.length]} castShadow={false}>
+          <sphereGeometry args={[1, isMobile ? 16 : 24, isMobile ? 16 : 24]} />
+          <meshPhysicalMaterial
+            color="#ffffff"
+            metalness={0.32}
+            roughness={0.14}
+            clearcoat={1}
+            clearcoatRoughness={0.05}
+            iridescence={0.65}
+            iridescenceIOR={1.35}
+            envMapIntensity={1.5}
+          />
+        </instancedMesh>
 
-      {/* Delicate champagne-gold spiral wire */}
-      <mesh geometry={ribbonGeo}>
-        <meshStandardMaterial
-          color="#f4d08c"
-          emissive="#f4c474"
-          emissiveIntensity={0.45}
-          metalness={0.9}
-          roughness={0.22}
-        />
-      </mesh>
+        <mesh geometry={ribbonGeo}>
+          <meshStandardMaterial
+            color="#f4d08c"
+            emissive="#f4c474"
+            emissiveIntensity={0.45}
+            metalness={0.9}
+            roughness={0.22}
+          />
+        </mesh>
+      </group>
 
-      {/* Warm twinkling fairy-light spiral */}
+      {/* Warm twinkling fairy-light spiral (fades out in Heart mode) */}
       <points geometry={fairyGeo} material={fairyMat} frustumCulled={false} />
 
-      {/* Warm inner heart light illuminating baubles from inside the tree */}
-      <pointLight position={[0, 0.2, 0]} color="#ffb3ce" intensity={3.2} distance={8} decay={2} />
-      <pointLight position={[0, -2.0, 0]} color="#f5d293" intensity={2.4} distance={7} decay={2} />
+      {/* Rising pearlescent & champagne sparks in Heart mode */}
+      <points geometry={risingGeo} material={risingMat} frustumCulled={false} />
+
+      {/* Warm inner lights illuminating baubles & mirror floor reflection */}
+      <pointLight position={[0, 0.2, 0]} color="#ffb3ce" intensity={3.0} distance={8.5} decay={2} />
+      <pointLight position={[0, -2.0, 0]} color="#f5d293" intensity={2.4} distance={7.5} decay={2} />
+      <pointLight ref={heartLightRef} position={[0, 0.72, 1.0]} color="#ff9ec8" intensity={0} distance={10} decay={2} />
     </group>
   );
 }

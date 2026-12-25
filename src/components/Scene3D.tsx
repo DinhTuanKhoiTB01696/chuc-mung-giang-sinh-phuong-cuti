@@ -5,7 +5,7 @@ import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import RealisticPinkTree from './RealisticPinkTree';
+import RealisticPinkTree, { type TreeShape } from './RealisticPinkTree';
 import TreeStarCrown from './TreeStarCrown';
 import ReflectorFloor from './ReflectorFloor';
 import TreePolaroids from './TreePolaroids';
@@ -17,6 +17,7 @@ export type Stage = 'intro' | 'atelier';
 
 interface Props {
   stage: Stage;
+  shape: TreeShape;
   isMobile: boolean;
   unlockedUpTo: number;
   completedIds: Set<number>;
@@ -48,10 +49,9 @@ function AtelierBackdrop() {
           void main() {
             vec2 p = vUv - vec2(0.5, 0.48);
             float d = length(p * vec2(1.05, 1.25));
-            vec3 plumCenter = vec3(0.065, 0.032, 0.088);   // velvet midnight-plum #0b0610 lifted softly at core
-            vec3 obsidian   = vec3(0.016, 0.012, 0.031);   // obsidian-rose #040308
+            vec3 plumCenter = vec3(0.065, 0.032, 0.088);
+            vec3 obsidian   = vec3(0.016, 0.012, 0.031);
             vec3 col = mix(plumCenter, obsidian, smoothstep(0.0, 0.85, d));
-            // Soft rosy atelier glow behind the tree silhouette
             float halo = exp(-d * d * 4.2);
             col += vec3(0.16, 0.055, 0.115) * halo * 0.42;
             col += vec3(0.11, 0.068, 0.042) * smoothstep(0.55, 0.0, vUv.y) * 0.18;
@@ -73,13 +73,14 @@ function AtelierBackdrop() {
 
 interface RigProps {
   stage: Stage;
+  shape: TreeShape;
   isMobile: boolean;
   modalOpen: boolean;
   focus: { pos: THREE.Vector3; n: number } | null;
   celebrationKey: number;
 }
 
-function CameraRig({ stage, isMobile, modalOpen, focus, celebrationKey }: RigProps) {
+function CameraRig({ stage, shape, isMobile, modalOpen, focus, celebrationKey }: RigProps) {
   const camera = useThree((s) => s.camera);
   const controls = useRef<OrbitControlsImpl>(null);
   const homeDist = isMobile ? 13.6 : 10.6;
@@ -116,6 +117,16 @@ function CameraRig({ stage, isMobile, modalOpen, focus, celebrationKey }: RigPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
 
+  // Glide smoothly to front hero angle when switching into Heart mode so mirror reflection shines
+  useEffect(() => {
+    if (stage !== 'atelier') return;
+    if (shape === 'heart') {
+      const d = isMobile ? 13.8 : 10.8;
+      tweenTo(new THREE.Vector3(0, 0.9, d), 1.9, 'power2.inOut');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shape]);
+
   // Glide gently toward a tapped unlocked Polaroid
   useEffect(() => {
     if (!focus) return;
@@ -132,7 +143,7 @@ function CameraRig({ stage, isMobile, modalOpen, focus, celebrationKey }: RigPro
 
   // Pull back slightly for celebration fireworks view
   useEffect(() => {
-    if (!celebrationKey) return;
+    if (!celebrationKey || shape === 'heart') return;
     const angle = Math.atan2(camera.position.x, camera.position.z);
     const d = homeDist + 0.8;
     tweenTo(new THREE.Vector3(Math.sin(angle) * d, 1.3, Math.cos(angle) * d), 1.8, 'power2.inOut');
@@ -154,7 +165,7 @@ function CameraRig({ stage, isMobile, modalOpen, focus, celebrationKey }: RigPro
       enableZoom={stage === 'atelier'}
       enableRotate={stage === 'atelier'}
       autoRotate={!modalOpen}
-      autoRotateSpeed={stage === 'intro' ? 0.35 : 0.42}
+      autoRotateSpeed={stage === 'intro' ? 0.35 : shape === 'heart' ? 0.55 : 0.42}
       rotateSpeed={0.6}
       zoomSpeed={0.68}
     />
@@ -163,6 +174,7 @@ function CameraRig({ stage, isMobile, modalOpen, focus, celebrationKey }: RigPro
 
 export default function Scene3D({
   stage,
+  shape,
   isMobile,
   unlockedUpTo,
   completedIds,
@@ -178,7 +190,6 @@ export default function Scene3D({
 
   const handlePolaroidSelect = (chapterId: number, pos: THREE.Vector3) => {
     if (modalOpen) return;
-    // Locked Polaroids trigger immediate playful toast without camera hijacking
     if (chapterId > unlockedUpTo) {
       onChapterSelect(chapterId);
       return;
@@ -187,6 +198,8 @@ export default function Scene3D({
     window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => onChapterSelect(chapterId), 420);
   };
+
+  const isTree = shape === 'tree';
 
   return (
     <Canvas
@@ -197,7 +210,6 @@ export default function Scene3D({
     >
       <AtelierBackdrop />
 
-      {/* Studio lighting + procedural Lightformer environment for realistic clearcoat bauble reflections */}
       <ambientLight intensity={0.4} color="#ffdbe8" />
       <directionalLight position={[6, 10, 8]} intensity={1.35} color="#fff0dc" />
       <directionalLight position={[-7, 5, -5]} intensity={0.75} color="#ff9ec4" />
@@ -216,8 +228,8 @@ export default function Scene3D({
 
         <Snowfall3D count={isMobile ? 260 : 420} />
 
-        <RealisticPinkTree isMobile={isMobile} revealed={stage === 'atelier'} />
-        <TreeStarCrown />
+        <RealisticPinkTree isMobile={isMobile} revealed={stage === 'atelier'} shape={shape} />
+        <TreeStarCrown visible={isTree} />
         <ReflectorFloor isMobile={isMobile} />
 
         {stage === 'atelier' && (
@@ -225,6 +237,7 @@ export default function Scene3D({
             chapters={MEMORY_CHAPTERS}
             unlockedUpTo={unlockedUpTo}
             completedIds={completedIds}
+            visible={isTree}
             showLabels={!modalOpen && !cleanView}
             paused={modalOpen}
             onSelect={handlePolaroidSelect}
@@ -236,6 +249,7 @@ export default function Scene3D({
 
       <CameraRig
         stage={stage}
+        shape={shape}
         isMobile={isMobile}
         modalOpen={modalOpen}
         focus={focus}
@@ -243,7 +257,7 @@ export default function Scene3D({
       />
 
       <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur luminanceThreshold={0.35} intensity={0.9} radius={0.6} />
+        <Bloom mipmapBlur luminanceThreshold={0.35} intensity={shape === 'heart' ? 1.05 : 0.9} radius={0.62} />
         <Vignette eskil={false} offset={0.18} darkness={0.65} />
       </EffectComposer>
     </Canvas>
