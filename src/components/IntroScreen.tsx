@@ -36,6 +36,7 @@ export default function IntroScreen({ onIgnite }: Props) {
     ignitedRef.current = true;
     stopHold(false);
     setProgress(1);
+    audioManager.revealPlaybackAfterIgnite();
     try {
       navigator.vibrate?.([25, 40, 45]);
     } catch {
@@ -46,7 +47,9 @@ export default function IntroScreen({ onIgnite }: Props) {
 
   const startHold = useCallback(() => {
     if (ignitedRef.current) return;
-    audioManager.start();
+    // MUST run synchronously on first touch/pointerdown to unlock iOS Safari & Android Chrome audio
+    audioManager.unlockAndPlayFromGesture();
+    if (rafRef.current !== null) return;
     setEarlyHint(false);
     setHolding(true);
     startRef.current = performance.now();
@@ -66,6 +69,7 @@ export default function IntroScreen({ onIgnite }: Props) {
 
   const handleRelease = useCallback(() => {
     if (ignitedRef.current) return;
+    audioManager.cancelUnlockHold();
     if (progress > 0.04 && progress < 1) {
       setEarlyHint(true);
     }
@@ -144,7 +148,14 @@ export default function IntroScreen({ onIgnite }: Props) {
 
           <button
             type="button"
+            onTouchStart={() => {
+              audioManager.unlockAndPlayFromGesture();
+              startHold();
+            }}
+            onTouchEnd={handleRelease}
+            onTouchCancel={handleRelease}
             onPointerDown={(e) => {
+              audioManager.unlockAndPlayFromGesture();
               e.currentTarget.setPointerCapture?.(e.pointerId);
               startHold();
             }}
@@ -206,7 +217,7 @@ export default function IntroScreen({ onIgnite }: Props) {
               : 'Nhấn giữ trái tim để mở nhé'}
         </p>
 
-        <p className="text-[11px] text-blush-200/45">Từ {SITE_CONFIG.senderName} • Bật âm thanh để nghe nhạc hộp nha</p>
+        <p className="text-[11px] text-blush-200/50">Từ {SITE_CONFIG.senderName} • Mở loa để nghe ‘để dành cho em’ nha</p>
       </motion.div>
     </motion.section>
   );

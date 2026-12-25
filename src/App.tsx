@@ -35,7 +35,7 @@ export default function App() {
   const [showGuide, setShowGuide] = useState(false);
   const [showFinale, setShowFinale] = useState(false);
 
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(() => audioManager.isMuted());
   const [cleanView, setCleanView] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
   const [showEntryHint, setShowEntryHint] = useState(false);
