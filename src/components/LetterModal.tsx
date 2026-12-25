@@ -177,7 +177,8 @@ export default function LetterModal({ chapter, totalChapters, onClose, onComplet
                 <img
                   src={slide.image}
                   alt={slide.imageCaption}
-                  className="h-full w-full object-cover object-center"
+                  className="h-full w-full object-cover"
+                  style={{ objectPosition: slide.imagePosition ?? '50% 22%' }}
                   loading="eager"
                 />
 

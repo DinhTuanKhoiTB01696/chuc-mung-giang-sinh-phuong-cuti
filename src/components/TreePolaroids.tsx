@@ -16,10 +16,11 @@ interface PolaroidItemProps {
   isCurrent: boolean;
   showLabels: boolean;
   paused: boolean;
+  mysteryTex: THREE.Texture;
   onSelect: (chapterId: number, worldPos: THREE.Vector3) => void;
 }
 
-/** Loads a photo texture safely with square center-cover cropping so no image stretches. */
+/** Loads a photo texture safely with portrait-friendly cover cropping so no face or hair is cut. */
 function useCoverTexture(url: string) {
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
 
@@ -44,7 +45,7 @@ function useCoverTexture(url: string) {
             tex.offset.set((1 - 1 / aspect) / 2, 0);
           } else if (aspect < 1) {
             tex.repeat.set(1, aspect);
-            tex.offset.set(0, (1 - aspect) * 0.62);
+            tex.offset.set(0, (1 - aspect) * 0.72);
           }
         }
         tex.needsUpdate = true;
@@ -66,6 +67,53 @@ function useCoverTexture(url: string) {
   return texture;
 }
 
+/** Creates a subtle dark wine-plum mystery cover texture (#351d2b) with a faint lock/question motif. */
+function createMysteryCoverTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  // Deep velvety wine-plum background (#351d2b)
+  const grad = ctx.createRadialGradient(128, 118, 12, 128, 128, 160);
+  grad.addColorStop(0, '#462639');
+  grad.addColorStop(1, '#2b1623');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle dashed rose inner border
+  ctx.strokeStyle = 'rgba(232, 160, 176, 0.24)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.strokeRect(18, 18, 220, 220);
+  ctx.setLineDash([]);
+
+  // Minimalist lock icon + soft question mark in the center
+  ctx.strokeStyle = 'rgba(245, 206, 220, 0.45)';
+  ctx.fillStyle = 'rgba(245, 206, 220, 0.45)';
+  ctx.lineWidth = 4;
+
+  // Lock shackle
+  ctx.beginPath();
+  ctx.arc(128, 108, 18, Math.PI, 0);
+  ctx.stroke();
+
+  // Lock body
+  ctx.beginPath();
+  ctx.roundRect(102, 110, 52, 42, 8);
+  ctx.stroke();
+
+  // Faint "?" inside lock
+  ctx.font = '600 22px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('?', 128, 132);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function HangingPolaroid({
   chapter,
   index,
@@ -76,6 +124,7 @@ function HangingPolaroid({
   isCurrent,
   showLabels,
   paused,
+  mysteryTex,
   onSelect,
 }: PolaroidItemProps) {
   const groupRef = useRef<THREE.Group>(null);
@@ -93,11 +142,11 @@ function HangingPolaroid({
     const g = groupRef.current;
     if (!g || paused) return;
     const t = state.clock.elapsedTime;
-    const swayAmp = isUnlocked ? 0.085 : 0.028;
-    const speed = isUnlocked ? 1.35 : 0.7;
+    const swayAmp = isUnlocked ? 0.08 : 0.025;
+    const speed = isUnlocked ? 1.3 : 0.7;
     g.rotation.z = Math.sin(t * speed + index * 1.35) * swayAmp;
-    g.rotation.x = Math.cos(t * (speed * 0.8) + index * 0.9) * (swayAmp * 0.45);
-    const targetScale = hovered ? 1.12 : isCurrent ? 1.04 + Math.sin(t * 2.8) * 0.035 : 1.0;
+    g.rotation.x = Math.cos(t * (speed * 0.8) + index * 0.9) * (swayAmp * 0.42);
+    const targetScale = hovered ? 1.12 : isCurrent ? 1.04 + Math.sin(t * 2.8) * 0.032 : 1.0;
     g.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.12);
   });
 
@@ -110,6 +159,11 @@ function HangingPolaroid({
   };
 
   const faceAngle = Math.atan2(position[0], position[2]);
+
+  // Revealed crisp photo ONLY after the chapter has been opened & completed;
+  // Unread/locked Polaroids stay mysteriously veiled in deep wine (#351d2b)
+  const showRealPhoto = isCompleted && photoTex !== null;
+  const frameColor = isCompleted ? '#e8dce2' : isCurrent ? '#5d3448' : '#3d2231';
 
   return (
     <group position={position} rotation={[0, faceAngle, 0]}>
@@ -144,64 +198,55 @@ function HangingPolaroid({
           />
         </mesh>
 
-        {/* Cream-white physical 3D Polaroid paper body */}
+        {/* Physical 3D Polaroid body (toneMapped=true, soft blush-cream #e8dce2 when revealed) */}
         <mesh position={[0, 0, 0]}>
           <boxGeometry args={[0.84, 1.02, 0.03]} />
           <meshStandardMaterial
-            color={isUnlocked ? '#fff9f5' : '#584857'}
-            emissive={isCurrent ? '#ffb4d0' : isUnlocked ? '#f0c6d4' : '#000000'}
-            emissiveIntensity={isCurrent ? 0.34 : isUnlocked ? 0.16 : 0}
-            roughness={0.55}
-            metalness={0.05}
+            color={frameColor}
+            emissive={isCurrent ? '#a64d76' : '#000000'}
+            emissiveIntensity={isCurrent ? 0.22 : 0}
+            roughness={0.62}
+            metalness={0.04}
+            toneMapped
           />
         </mesh>
 
-        {isUnlocked && (
+        {/* Subtle warm halo behind the current Polaroid waiting to be opened */}
+        {isCurrent && (
           <mesh position={[0, 0, -0.018]}>
             <planeGeometry args={[0.92, 1.1]} />
             <meshBasicMaterial
-              color={isCurrent ? '#ffd1e3' : '#f5d293'}
+              color="#f8b4cc"
               transparent
-              opacity={isCurrent ? 0.42 : 0.22}
+              opacity={0.35}
               side={THREE.DoubleSide}
               depthWrite={false}
-              toneMapped={false}
+              toneMapped
             />
           </mesh>
         )}
 
-        {/* Front photo print */}
+        {/* Front face: Dark wine mystery cover (#351d2b) before reading -> Crisp photo (#dfd4d8) after completing */}
         <mesh position={[0, 0.085, 0.018]}>
           <planeGeometry args={[0.72, 0.72]} />
-          <meshBasicMaterial
-            map={photoTex ?? undefined}
-            color={isUnlocked ? '#ffffff' : '#5a4a58'}
-            transparent={!isUnlocked}
-            opacity={isUnlocked ? 1 : 0.52}
-          />
+          {showRealPhoto ? (
+            <meshBasicMaterial map={photoTex} color="#dfd4d8" toneMapped />
+          ) : (
+            <meshBasicMaterial map={mysteryTex} color={isCurrent ? '#663a52' : '#522f43'} toneMapped />
+          )}
         </mesh>
 
-        {/* Back side subtle print */}
+        {/* Back face matching front state */}
         <mesh position={[0, 0.085, -0.018]} rotation={[0, Math.PI, 0]}>
           <planeGeometry args={[0.72, 0.72]} />
-          <meshBasicMaterial
-            map={photoTex ?? undefined}
-            color={isUnlocked ? '#eedce2' : '#4a3c48'}
-            transparent
-            opacity={isUnlocked ? 0.82 : 0.4}
-          />
+          {showRealPhoto ? (
+            <meshBasicMaterial map={photoTex} color="#d2c4ca" toneMapped />
+          ) : (
+            <meshBasicMaterial color="#351d2b" toneMapped />
+          )}
         </mesh>
 
-        {/* Frosted veil overlay for locked Polaroids */}
-        {!isUnlocked && (
-          <mesh position={[0, 0.085, 0.022]}>
-            <planeGeometry args={[0.73, 0.73]} />
-            <meshBasicMaterial color="#1d1122" transparent opacity={0.48} />
-          </mesh>
-        )}
-
-        {isCurrent && <pointLight position={[0, 0, 0.45]} color="#ff9ec2" intensity={1.4} distance={2.5} decay={2} />}
-
+        {/* Floating chapter badge */}
         {showLabels && (
           <Html
             position={[0, -0.66, 0.04]}
@@ -255,8 +300,9 @@ interface TreePolaroidsProps {
 }
 
 /**
- * 6 physical cream-white 3D Polaroid frames hanging directly on the outer tree branches.
- * Scales smoothly to zero when morphing into Heart mode.
+ * 6 physical 3D Polaroid frames hanging directly on the outer tree branches.
+ * - Unread/locked: deep wine mystery cover (#351d2b) hiding the photo until read
+ * - Completed: reveals crisp chapter cover photo (#dfd4d8) with blush-cream frame (#e8dce2), zero Bloom glare
  */
 export default function TreePolaroids({
   chapters,
@@ -269,6 +315,9 @@ export default function TreePolaroids({
 }: TreePolaroidsProps) {
   const containerRef = useRef<THREE.Group>(null);
   const visRef = useRef(visible ? 1 : 0);
+  const mysteryTex = useMemo(() => createMysteryCoverTexture(), []);
+
+  useEffect(() => () => mysteryTex.dispose(), [mysteryTex]);
 
   const placements = useMemo(() => {
     const heights = [0.28, 0.42, 0.56, 0.34, 0.49, 0.68];
@@ -311,6 +360,7 @@ export default function TreePolaroids({
             isCurrent={isCurrent}
             showLabels={visible && showLabels}
             paused={paused}
+            mysteryTex={mysteryTex}
             onSelect={onSelect}
           />
         );

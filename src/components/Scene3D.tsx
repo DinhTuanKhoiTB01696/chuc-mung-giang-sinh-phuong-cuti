@@ -9,6 +9,7 @@ import RealisticPinkTree, { type TreeShape } from './RealisticPinkTree';
 import TreeStarCrown from './TreeStarCrown';
 import ReflectorFloor from './ReflectorFloor';
 import TreePolaroids from './TreePolaroids';
+import CrystalHeartFrame from './CrystalHeartFrame';
 import Snowfall3D from './Snowfall3D';
 import GoldenBurst from './GoldenBurst';
 import { MEMORY_CHAPTERS } from '../data/content';
@@ -109,7 +110,6 @@ function CameraRig({ stage, shape, isMobile, modalOpen, focus, celebrationKey }:
     });
   };
 
-  // Cinematic fly-in after igniting the heart on the intro screen
   useEffect(() => {
     if (stage !== 'atelier') return;
     const to = new THREE.Vector3(0.9, isMobile ? 1.15 : 1.05, homeDist);
@@ -117,7 +117,6 @@ function CameraRig({ stage, shape, isMobile, modalOpen, focus, celebrationKey }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
 
-  // Glide smoothly to front hero angle when switching into Heart mode so mirror reflection shines
   useEffect(() => {
     if (stage !== 'atelier') return;
     if (shape === 'heart') {
@@ -127,7 +126,6 @@ function CameraRig({ stage, shape, isMobile, modalOpen, focus, celebrationKey }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shape]);
 
-  // Glide gently toward a tapped unlocked Polaroid
   useEffect(() => {
     if (!focus) return;
     const dir = focus.pos.clone().sub(TARGET);
@@ -141,7 +139,6 @@ function CameraRig({ stage, shape, isMobile, modalOpen, focus, celebrationKey }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus]);
 
-  // Pull back slightly for celebration fireworks view
   useEffect(() => {
     if (!celebrationKey || shape === 'heart') return;
     const angle = Math.atan2(camera.position.x, camera.position.z);
@@ -165,7 +162,7 @@ function CameraRig({ stage, shape, isMobile, modalOpen, focus, celebrationKey }:
       enableZoom={stage === 'atelier'}
       enableRotate={stage === 'atelier'}
       autoRotate={!modalOpen}
-      autoRotateSpeed={stage === 'intro' ? 0.35 : shape === 'heart' ? 0.55 : 0.42}
+      autoRotateSpeed={stage === 'intro' ? 0.35 : shape === 'heart' ? 0.45 : 0.42}
       rotateSpeed={0.6}
       zoomSpeed={0.68}
     />
@@ -233,15 +230,22 @@ export default function Scene3D({
         <ReflectorFloor isMobile={isMobile} />
 
         {stage === 'atelier' && (
-          <TreePolaroids
-            chapters={MEMORY_CHAPTERS}
-            unlockedUpTo={unlockedUpTo}
-            completedIds={completedIds}
-            visible={isTree}
-            showLabels={!modalOpen && !cleanView}
-            paused={modalOpen}
-            onSelect={handlePolaroidSelect}
-          />
+          <>
+            <TreePolaroids
+              chapters={MEMORY_CHAPTERS}
+              unlockedUpTo={unlockedUpTo}
+              completedIds={completedIds}
+              visible={isTree}
+              showLabels={!modalOpen && !cleanView}
+              paused={modalOpen}
+              onSelect={handlePolaroidSelect}
+            />
+
+            <CrystalHeartFrame
+              visible={!isTree}
+              showHint={!modalOpen && !cleanView}
+            />
+          </>
         )}
 
         <GoldenBurst trigger={burstKey} count={isMobile ? 1200 : 1900} />
@@ -256,8 +260,9 @@ export default function Scene3D({
         celebrationKey={burstKey}
       />
 
+      {/* High luminanceThreshold=0.95 ensures ONLY glowing particles/fairy-lights bloom while photos stay crisp */}
       <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur luminanceThreshold={0.35} intensity={shape === 'heart' ? 1.05 : 0.9} radius={0.62} />
+        <Bloom mipmapBlur luminanceThreshold={0.95} intensity={shape === 'heart' ? 1.05 : 0.95} radius={0.62} />
         <Vignette eskil={false} offset={0.18} darkness={0.65} />
       </EffectComposer>
     </Canvas>

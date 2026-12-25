@@ -145,7 +145,7 @@ const particleFrag = /* glsl */ `
     float core = exp(-d * d * 24.0);
     float halo = pow(max(0.0, 1.0 - d * 2.0), 2.1);
     float a = (core * 0.92 + halo * 0.55) * vAlpha;
-    gl_FragColor = vec4(vColor * (core * 1.38 + halo * 0.72), a);
+    gl_FragColor = vec4(vColor * (core * 1.85 + halo * 0.82), a);
   }
 `;
 
@@ -369,13 +369,12 @@ export default function RealisticPinkTree({ isMobile, revealed, shape }: Props) 
       if (i < nHeartBody) {
         const t = sampleHeartT();
         const pt = heartXY(t);
-        // Sculpted 3D puffy heart shell + soft luminous core
-        const onOuterShell = Math.random() < 0.62;
-        const fill = onOuterShell ? 0.91 + Math.random() * 0.09 : Math.sqrt(Math.random()) * 0.91;
+        // Sculpted 3D puffy heart ring/shell leaving a clear crystal sanctuary at center for Phương's heart portrait
+        const onOuterShell = Math.random() < 0.72;
+        const fill = onOuterShell ? 0.86 + Math.random() * 0.14 : 0.62 + Math.sqrt(Math.random()) * 0.25;
         const x = pt.x * heartScale * fill + gauss() * 0.035;
         const y = pt.y * heartScale * fill + heartCenterY + gauss() * 0.035;
-        const maxZ = 1.45 * Math.sqrt(Math.max(0.03, 1 - fill * fill));
-        // Push shell particles toward front/back sculpted surface for crisp 3D depth
+        const maxZ = 1.45 * Math.sqrt(Math.max(0.04, 1 - fill * fill));
         const zFactor = onOuterShell ? (Math.random() < 0.5 ? 1 : -1) * (0.55 + Math.random() * 0.45) : Math.random() * 2 - 1;
         const z = zFactor * maxZ;
 
